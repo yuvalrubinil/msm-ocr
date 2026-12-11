@@ -6,4 +6,4 @@ export interface Spec extends TurboModule {
   readMath(uri: string): Promise<string>;
 }
 
-export default TurboModuleRegistry.getEnforcing<Spec>('MathOcr');
+export default TurboModuleRegistry.get<Spec>('MathOcr');

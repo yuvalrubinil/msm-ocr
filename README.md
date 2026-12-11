@@ -28,6 +28,7 @@ A ready-made scanner for your app, for Kotlin, Swift and React Native.
 
 ## Why msm-ocr
 
+- **Fast:** reads what the camera sees in about 0.12 seconds, 8 times a second. [Measured on a phone](docs/README.md#speed).
 - **Private:** reads everything on the phone. No server, no account, no internet.
 - **Ready-made:** the camera, the editor and the list are included, in light and dark mode. You write a few lines.
 - **Forgiving:** users can fix a wrong digit before your app gets it.

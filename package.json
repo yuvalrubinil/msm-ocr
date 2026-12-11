@@ -19,7 +19,8 @@
   "scripts": {
     "android": "cd src/sdk/android && ./gradlew :scanner:publishReleasePublicationToNpmRepository",
     "ios": "src/sdk/ios/build-core.sh",
-    "prepack": "npm run android"
+    "prepack": "npm run android",
+    "release": "src/sdk/release.sh"
   },
   "peerDependencies": {
     "react": "*",

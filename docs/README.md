@@ -34,3 +34,16 @@ SDK: shows it, lets the user fix it, gives it to the app
 It reads what is written, and doesn't check if the answer is right. The page must be the right way up.
 
 **Not yet:** parentheses, letters, word problems, mixed or nested fractions, and long multiplication with several steps.
+
+## Speed
+
+Reading time on a real phone (POCO X8 Pro Max), on the CPU:
+
+| | Typical | Slowest page |
+|---|---|---|
+| What the camera sees | 0.12 s | 0.28 s |
+| A whole photo | 0.20 s | 0.37 s |
+
+This is the median of 21 reads of each of 12 worksheet photos, printed and handwritten. Pages with more writing take longer, and so do slower phones. Loading the model takes 3 ms.
+
+The scanner shows an exercise once two reads agree, so it should appear about a quarter of a second after you aim at it.

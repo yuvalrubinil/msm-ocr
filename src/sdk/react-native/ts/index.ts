@@ -11,8 +11,8 @@ export { Latex, type LatexProps } from './Latex';
  *
  * @param options.labels other words for the scanner, such as for another language
  */
-export function scanMath({ labels = {} }: { labels?: Labels } = {}): Promise<ScannedExercise[]> {
-  return NativeMathOcr.scanMath(labels);
+export async function scanMath({ labels = {} }: { labels?: Labels } = {}): Promise<ScannedExercise[]> {
+  return native().scanMath(labels);
 }
 
 /**
@@ -23,5 +23,11 @@ export function scanMath({ labels = {} }: { labels?: Labels } = {}): Promise<Sca
  * @param uri a file:// or content:// address, or a path
  */
 export async function readMath(uri: string): Promise<MathPage> {
-  return JSON.parse(await NativeMathOcr.readMath(uri));
+  return JSON.parse(await native().readMath(uri));
+}
+
+// Only when it's used, so that the rest of the app runs where msm-ocr doesn't.
+function native() {
+  if (!NativeMathOcr) throw new Error("msm-ocr isn't in this app. It needs a rebuild, or doesn't support this platform yet");
+  return NativeMathOcr;
 }
