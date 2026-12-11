@@ -1,0 +1,168 @@
+// Lays out symbols by hand and checks which exercises grouping sees.
+#include <cmath>
+#include <cstdio>
+#include <string>
+#include <vector>
+#include "to_json/group.h"
+
+using mathocr::Token;
+
+static int failures = 0;
+
+struct Page {
+    std::vector<Token> tokens;
+    // Characters in a row, digits 40 high. 'x' = times dot at mid-height, '.' = dot on the baseline.
+    Page& put(const std::string& s, double x, double y) {
+        for (char c : s) {
+            Token k{};
+            k.ch = c, k.x = x, k.w = 24, k.confidence = 1, k.digit = c, k.digitConfidence = 1;
+            switch (c) {
+                case ' ': x += 60; continue;
+                case '-': k.y = y + 18, k.h = 4; break;
+                case '=': k.y = y + 14, k.h = 12; break;
+                case '+': case '*': k.y = y + 8, k.h = 24; break;
+                case '.': k.ch = '.', k.y = y + 35, k.h = 5, k.w = 5; break;
+                case 'x': k.ch = '.', k.y = y + 18, k.h = 5, k.w = 5; break;
+                case ':': k.ch = '/', k.y = y + 10, k.h = 20, k.w = 5, k.sure = true; break;
+                default: k.y = y, k.h = 40;
+            }
+            tokens.push_back(k);
+            x += k.w + 10;
+        }
+        return *this;
+    }
+    Page& line(double x, double y, double w) {
+        Token k{};
+        k.ch = '-', k.x = x, k.y = y, k.w = w, k.h = 4, k.confidence = 1;
+        tokens.push_back(k);
+        return *this;
+    }
+    // Turn the page by some degrees.
+    Page& tilt(double degrees) {
+        double a = degrees * 3.14159265 / 180;
+        for (Token& k : tokens) {
+            double cx = k.x + k.w / 2, cy = k.y + k.h / 2;
+            double nx = cx * std::cos(a) - cy * std::sin(a), ny = cx * std::sin(a) + cy * std::cos(a);
+            k.x = nx - k.w / 2, k.y = ny - k.h / 2;
+            if (k.ch == '-') k.angle = degrees;
+        }
+        return *this;
+    }
+};
+
+static void check(const char* name, const std::vector<std::string>& want, const Page& page) {
+    std::vector<std::string> got;
+    for (auto& e : mathocr::group(page.tokens)) got.push_back(e.text);
+    if (got == want) return;
+    failures++;
+    printf("FAILED: %s\n", name);
+    for (auto& w : want) printf("  want %s\n", w.c_str());
+    for (auto& g : got) printf("  got  %s\n", g.c_str());
+}
+
+static Page vertical() { return Page().put("23", 200, 100).put("+", 150, 160).put("45", 200, 160).line(140, 210, 130); }
+
+int main() {
+    check("nothing", {}, Page());
+    check("only numbers", {}, Page().put("10 25", 100, 100));
+    check("horizontal", {"12+34=46"}, Page().put("12+34=46", 100, 100));
+    check("no answer", {"12-3="}, Page().put("12-3=", 100, 100));
+    check("question mark", {"12-3=_"}, Page().put("12-3=?", 100, 100));
+    check("empty line", {"12+3=_"}, Page().put("12+3=", 100, 100).line(290, 138, 120));
+    check("answer on the left", {"_=23*4"}, Page().put("?=23x4", 100, 100));
+    check("divide", {"8/2=4"}, Page().put("8:2=4", 100, 100));
+    check("chain", {"1+2+3=6"}, Page().put("1+2+3=6", 100, 100));
+    check("label on the left", {"4+5=9"}, Page().put("3. 4+5=9", 100, 100));
+    check("label on the right", {"4+5=9"}, Page().put("4+5=9 .3", 100, 100));
+    check("two in a row", {"1+2=3", "4+5=9"}, Page().put("1+2=3", 100, 100).put("4+5=9", 500, 100));
+    check("vertical", {"23+45="}, vertical());
+    check("vertical with answer", {"23+45=68"}, vertical().put("68", 200, 230));
+    check("vertical, tilted", {"23+45=68"}, vertical().put("68", 200, 230).tilt(8));
+    check("three numbers", {"11+23+45="}, vertical().put("11", 200, 40));
+    check("empty answer above another exercise", {"23+45=", "6+7=13"}, vertical().put("6+7=13", 150, 250));
+    check("fractions", {"2/8+4/8="}, Page().put("2", 206, 70).line(200, 118, 36).put("8", 206, 130).put("+", 260, 100)
+                                         .put("4", 316, 70).line(310, 118, 36).put("8", 316, 130).put("=", 370, 100));
+    auto frac = [](Page p, const std::string& n, const std::string& d, double x) {
+        return p.put(n, x + 6, 70).line(x, 118, 36).put(d, x + 6, 130);
+    };
+    check("equal fractions", {"2/8=1/4"}, frac(frac(Page(), "2", "8", 200).put("=", 260, 100), "1", "4", 310));
+    check("blank numerator", {"2/8=_/4"}, frac(frac(Page(), "2", "8", 200).put("=", 260, 100), "", "4", 310));
+    check("blank denominator, spaced out", {"2/8=1/_"}, frac(frac(Page(), "2", "8", 200).put("=", 360, 100), "1", "", 520));
+    check("whole fraction blank", {"_=2/8"}, frac(Page().put("?=", 100, 100), "2", "8", 180));
+    check("three equal fractions", {"1/2=2/4=4/8"}, frac(frac(frac(Page(), "1", "2", 200).put("=", 260, 100), "2", "4", 310).put("=", 370, 100), "4", "8", 420));
+    check("a number equals a number", {}, Page().put("7=7", 100, 100));
+    // Like put(), but ',' on the baseline, and dots tight between digits.
+    auto tight = [](Page p, const std::string& s, double x, double y) {
+        for (char c : s) {
+            if (c == '.' || c == ',') {
+                Token k{};
+                k.ch = c, k.x = x - 7, k.y = y + 35, k.w = 5, k.h = c == '.' ? 5 : 12;
+                p.tokens.push_back(k);
+                x += 6;
+                continue;
+            }
+            p.put(std::string(1, c), x, y);
+            x += 34;
+        }
+        return p;
+    };
+    check("decimals", {"3.5+12.25=15.75"}, tight(Page(), "3.5+12.25=15.75", 100, 100));
+    check("decimals, answer on the left", {"7.5=3.5+4"}, tight(Page(), "7.5=3.5+4", 100, 100));
+    check("decimals, vertical", {"3.5+2.1=5.6"}, tight(tight(tight(Page().put("+", 150, 160).line(140, 215, 150), "3.5", 200, 100), "2.1", 200, 160), "5.6", 200, 230));
+    check("a decimal and a times dot", {"3.5*4="}, tight(Page(), "3.5", 100, 100).put("x4=", 180, 100));
+    check("a comma is only for thousands", {"1250+35="}, tight(Page(), "1,250+3,5=", 100, 100));
+    auto comma = [&](Page p) {  // seen as a tall dot
+        for (Token& k : p.tokens)
+            if (k.ch == ',') k.ch = '.', k.w = 2, k.h = 6;
+        return p;
+    };
+    check("a comma seen as a dot", {"8659+3="}, comma(tight(Page(), "8,659+3=", 100, 100)));
+    check("a comma seen as a dot, vertical", {"8659-1568="}, comma(tight(tight(Page().put("-", 140, 160).line(130, 215, 180), "8,659", 180, 100), "1,568", 180, 160)));
+    check("a label is not a decimal", {"4+5=9"}, Page().put("3.", 100, 100).put("4+5=9", 180, 100));
+    auto division = [](const std::string& answer) {  // 84 | 4
+        Page p = Page().line(200, 190, 90).put("84", 205, 205).put("4", 310, 205);
+        Token bar{};
+        bar.ch = '1', bar.x = 284, bar.y = 190, bar.w = 5, bar.h = 66, bar.confidence = 1, bar.digit = '1', bar.digitConfidence = 1;
+        p.tokens.push_back(bar);
+        return p.put(answer, 205, 140);
+    };
+    check("long division", {"84/4=21"}, division("21"));
+    check("long division, unsolved", {"84/4=_"}, division(""));
+    Page corner = division("");
+    corner.tokens[2].ch = ' ', corner.tokens[2].h = 0;  // without the 4 of 84
+    check("stray text in a corner", {}, corner.put("25", 344, 205));
+    Page decimal = division("21");
+    for (double y : {240., 175.}) {  // 8.4 and 2.1
+        Token k{};
+        k.ch = '.', k.x = 231, k.y = y, k.w = 5, k.h = 5;
+        decimal.tokens.push_back(k);
+    }
+    check("long division with decimals", {"8.4/4=2.1"}, decimal);
+    check("long division, tilted", {"84/4=21"}, division("21").tilt(7));
+    check("long division with working", {"84/4=21"}, division("21").put("-", 170, 260).put("8", 205, 260).line(170, 310, 70).put("04", 205, 320)
+                                                         .put("-", 205, 375).put("4", 239, 375).line(200, 425, 70).put("0", 239, 435));
+    check("long division above another exercise", {"84/4=_", "6+7=13"}, division("").put("6+7=13", 190, 300));
+    check("a vertical answer that ends in 1", {"23+48=71"}, Page().put("23", 200, 100).put("+", 150, 160).put("48", 200, 160).line(140, 210, 130)
+                                                                  .put("71", 200, 222).put("3", 300, 222));
+    auto latex = [](const char* want, const Page& page) {
+        auto got = mathocr::group(page.tokens);
+        if (got.size() == 1 && got[0].latex == want) return;
+        failures++;
+        printf("FAILED: latex: want %s, got %s\n", want, got.empty() ? "nothing" : got[0].latex.c_str());
+    };
+    latex("12 - 3 = \\square", Page().put("12-3=?", 100, 100));
+    latex("84 \\div 4 = 21", division("21"));
+    latex("3.5 + 2.1 =", tight(Page(), "3.5+2.1=", 100, 100));
+    latex("84 \\div 4 = \\square", division(""));
+    latex("23 \\times 4 = 92", Page().put("23x4=92", 100, 100));
+    latex("\\frac{2}{8} = \\frac{\\square}{4}", frac(frac(Page(), "2", "8", 200).put("=", 260, 100), "", "4", 310));
+    latex("\\begin{array}{r} 23 \\\\ + 45 \\\\ \\hline 68 \\end{array}", vertical().put("68", 200, 230));
+    std::vector<mathocr::Exercise> one = mathocr::group(vertical().tokens);
+    std::string json = mathocr::toJson(one);
+    if (json.find("{\"latex\": \"\\\\begin{array}{r} 23 \\\\\\\\ + 45 \\\\\\\\ \\\\hline \\\\end{array}\", \"box\": [140, 100, 130, 114], \"confidence\": 1.00}") == std::string::npos) {
+        failures++;
+        printf("FAILED: json\n%s\n", json.c_str());
+    }
+    printf(failures ? "%d failed\n" : "all passed\n", failures);
+    return failures != 0;
+}

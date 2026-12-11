@@ -1,0 +1,121 @@
+// What the scanner does with what the engine reads: which exercise it's pointed at, and fixing one.
+#include <cstdio>
+#include <string>
+#include <vector>
+#include "editor.h"
+#include "focus.h"
+
+using namespace mathocr;
+
+static int failures = 0;
+
+static void same(const char* name, const std::string& got, const std::string& want) {
+    if (got == want) return;
+    failures++;
+    printf("FAILED: %s\n  want %s\n  got  %s\n", name, want.c_str(), got.c_str());
+}
+
+static Exercise at(const std::string& latex, int x = 450, int y = 480) {
+    Exercise e{};
+    e.latex = latex, e.box = {x, y, 100, 40};
+    return e;
+}
+
+static std::string latexOf(const std::optional<Target>& t) { return t ? t->latex : "."; }
+
+// What's shown as pictures come in. '.' is a picture with nothing in it.
+static std::string watch(const std::string& seen) {
+    Focus f;
+    std::string out;
+    for (char c : seen) out += latexOf(f.look(c == '.' ? std::vector<Exercise>{} : std::vector<Exercise>{at(std::string(1, c))}, 1000, 1000));
+    return out;
+}
+
+static void focus() {
+    same("appears at the second look", watch("aaaa"), ".aaa");
+    same("one misread", watch("aabaa"), ".aaaa");
+    same("one miss", watch("aa.aa"), ".aaaa");
+    same("never the same twice", watch("abcde"), ".....");
+    same("gone", watch("aaa....."), ".aaaaa..");
+    same("the next exercise", watch("aaaabbbb"), ".aaaaaab");
+    same("no flicker", watch("abababab"), "..aaaaaa");
+
+    Focus f;
+    auto look = [&](std::vector<Exercise> e) { return latexOf(f.look(e, 1000, 1000)); };
+    const Exercise middle = at("m");
+    for (int i = 0; i < 3; i++) look({at("a", 100, 100), middle, at("c", 900, 900)});
+    same("the middle one", look({at("a", 100, 100), middle}), "m");
+    same("a tap shows at once", latexOf(f.tap(.12, .17)), "a");
+    for (int x = 120; x <= 600; x += 20) same("follows it", look({at("a", x, 100), middle}), "a");
+    same("doesn't jump when it's missed", look({middle}), "a");
+    for (int i = 0; i < 8; i++) look({middle});
+    same("still waiting", f.tapped() ? "yes" : "no", "yes");
+    for (int i = 0; i < 4; i++) look({middle});
+    same("back to the middle", look({middle}), "m");
+    same("the tap is forgotten", f.tapped() ? "yes" : "no", "no");
+}
+
+static std::string type(const std::string& latex, const std::vector<std::string>& keys, int row = -1, int item = -1) {
+    Editor e(latex);
+    if (row >= 0) e.place({row, -1, false, item + 1, true});  // tap a symbol
+    for (auto& k : keys) e.press(k);
+    return e.latex();
+}
+
+static void editing() {
+    const std::string vertical = "\\begin{array}{r} 23 \\\\ + 45 \\\\ \\hline \\end{array}";
+    for (std::string latex : {std::string("12 - 3 = \\square"), std::string("84 \\div 4 = 21"), std::string("3.5 + 2.1 ="), std::string("23 \\times 4 = 92"),
+                              std::string("\\frac{2}{8} = \\frac{\\square}{4}"), std::string("\\square = \\frac{2}{8} + \\frac{14}{8}"), vertical,
+                              std::string("\\begin{array}{r} 23 \\\\ + 45 \\\\ \\hline 68 \\end{array}"), std::string("\\begin{array}{r} 11 \\\\ + 23 \\\\ + 45 \\\\ \\hline \\end{array}")})
+        same("editing nothing changes nothing", type(latex, {}), latex);
+
+    const std::string sum = "12 + 3 = 15";
+    const std::vector<std::string> far(20, "left");
+    same("another digit", type(sum, {"7"}, 0, 1), "17 + 3 = 15");
+    same("two digits", type(sum, {"7", "8"}, 0, 1), "178 + 3 = 15");
+    same("another operator", type(sum, {"×"}, 0, 2), "12 \\times 3 = 15");
+    same("minus", type(sum, {"−"}, 0, 2), "12 - 3 = 15");
+    same("remove one", type(sum, {"delete"}, 0, 0), "2 + 3 = 15");
+    same("a blank", type(sum, {"delete", "delete", "blank"}), "12 + 3 = \\square");
+    same("remove all", type(sum, std::vector<std::string>(20, "delete")), "");
+    auto start = far;
+    start.push_back("9");
+    same("at the start", type(sum, start), "912 + 3 = 15");
+    same("at the end", type(sum, {"right", "right", "9"}), "12 + 3 = 159");
+    same("unknown keys", type(sum, {"x", "", "\\"}), sum);
+
+    same("fraction", type("1 +", {"fraction", "2"}), "1 + \\frac{2}{\\square}");
+    same("its bottom", type("1 +", {"fraction", "2", "right", "1", "4"}), "1 + \\frac{2}{14}");
+    same("only numbers in it", type("1 +", {"fraction", "2", "+", "fraction", "="}), "1 + \\frac{2}{\\square}");
+    same("after it", type("1 +", {"fraction", "2", "right", "4", "right", "="}), "1 + \\frac{2}{4} =");
+    same("remove it from inside", type("1 +", {"fraction", "2", "delete", "delete"}), "1 +");
+    same("the first press selects it", type("1 +", {"fraction", "2", "right", "4", "right", "delete"}), "1 + \\frac{2}{4}");
+    same("the second removes it", type("1 +", {"fraction", "2", "right", "4", "right", "delete", "delete"}), "1 +");
+
+    same("an answer", type(vertical, {"6", "8"}), "\\begin{array}{r} 23 \\\\ + 45 \\\\ \\hline 68 \\end{array}");
+    same("vertical, another operator", type(vertical, {"−"}, 1, 0), "\\begin{array}{r} 23 \\\\ - 45 \\\\ \\hline \\end{array}");
+    same("vertical has no fractions", type(vertical, {"fraction", "="}), vertical);
+
+    Editor e(sum);
+    for (Editor::Caret bad : {Editor::Caret{5, -1, false, 0, false}, {-1, -1, false, 0, false}, {0, 0, true, 0, false}, {0, -1, false, 99, false}, {0, -1, false, 0, true}}) e.place(bad);
+    e.press("9");
+    same("a caret that's nowhere", e.latex(), "12 + 3 = 159");
+
+    for (const char* bad : {"", "\\frac", "\\frac{1", "}{", "\\hline", "\\begin{array}{r}", "\\begin{", "\\", "\\\\ \\hline \\\\"}) {
+        Editor broken(bad);  // must not crash
+        for (auto& k : {"1", "left", "left", "fraction", "delete", "delete", "right"}) broken.press(k);
+        drawing(bad);
+    }
+    same("drawing", drawing("\\frac{12}{36} = \\frac{\\square}{3}"),
+         "{\"vertical\": false, \"width\": 4.86, \"height\": 2.90, \"spoken\": \"12/36 = _/3\", \"rows\": [[{\"top\": [\"1\", \"2\"], \"bottom\": [\"3\", \"6\"]}, \"=\", {\"top\": [], \"bottom\": [\"3\"]}]]}");
+    same("state", Editor(vertical).state(),
+         "{\"vertical\": true, \"width\": 2.64, \"height\": 4.10, \"spoken\": \"23 + 45 =\", \"rows\": [[\"2\", \"3\"], [\"+\", \"4\", \"5\"], null, []], "
+         "\"latex\": \"\\\\begin{array}{r} 23 \\\\\\\\ + 45 \\\\\\\\ \\\\hline \\\\end{array}\", \"off\": [\"=\", \"fraction\"], \"row\": 3, \"fraction\": -1, \"bottom\": false, \"index\": 0, \"selected\": false}");
+}
+
+int main() {
+    focus();
+    editing();
+    printf(failures ? "%d failed\n" : "all passed\n", failures);
+    return failures != 0;
+}

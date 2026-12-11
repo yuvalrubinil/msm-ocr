@@ -1,0 +1,41 @@
+{
+  "name": "msm-ocr",
+  "version": "0.1.0",
+  "description": "Mobile Simple Math OCR: reads math exercises with the phone's camera, on the device.",
+  "private": true,
+  "main": "src/sdk/react-native/ts/index.ts",
+  "types": "src/sdk/react-native/ts/index.ts",
+  "files": [
+    "msm-ocr.podspec",
+    "react-native.config.js",
+    "src/sdk/react-native/ts",
+    "src/sdk/react-native/android/build.gradle",
+    "src/sdk/react-native/android/src",
+    "src/sdk/react-native/android/maven",
+    "src/sdk/react-native/ios",
+    "src/sdk/ios/Sources",
+    "src/sdk/ios/MathOcrCore.xcframework"
+  ],
+  "scripts": {
+    "android": "cd src/sdk/android && ./gradlew :scanner:publishReleasePublicationToNpmRepository",
+    "ios": "src/sdk/ios/build-core.sh",
+    "prepack": "npm run android"
+  },
+  "peerDependencies": {
+    "react": "*",
+    "react-native": "*"
+  },
+  "codegenConfig": {
+    "name": "MathOcrSpec",
+    "type": "modules",
+    "jsSrcsDir": "src/sdk/react-native/ts",
+    "android": {
+      "javaPackageName": "com.mathocr.reactnative"
+    },
+    "ios": {
+      "modulesProvider": {
+        "MathOcr": "RCTMathOcr"
+      }
+    }
+  }
+}

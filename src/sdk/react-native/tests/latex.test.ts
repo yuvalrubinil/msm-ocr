@@ -1,0 +1,35 @@
+// node --test src/sdk/react-native/tests/latex.test.ts
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { measure, parseLatex, spoken } from '../ts/math.ts';
+
+const FRACTION = '\\frac{12}{36} = \\frac{\\square}{3}';
+const VERTICAL = '\\begin{array}{r} 23 \\\\ + 45 \\\\ \\hline 68 \\end{array}';
+
+test('reads the LaTeX', () => {
+  assert.deepEqual(parseLatex(FRACTION).rows, [
+    [
+      { type: 'fraction', top: [{ type: 'text', text: '12' }], bottom: [{ type: 'text', text: '36' }] },
+      { type: 'text', text: '=' },
+      { type: 'fraction', top: [{ type: 'square' }], bottom: [{ type: 'text', text: '3' }] },
+    ],
+  ]);
+  const { vertical, rows } = parseLatex(VERTICAL);
+  assert.equal(vertical, true);
+  assert.deepEqual(rows.map(r => (r === 'line' ? r : r.map(n => n.type === 'text' && n.text))), [['23'], ['+', '45'], 'line', ['68']]);
+});
+
+test('says it', () => {
+  assert.equal(spoken(parseLatex(FRACTION)), '12/36 = _/3');
+  assert.equal(spoken(parseLatex(VERTICAL)), '23 + 45 = 68');
+});
+
+test('knows its size', () => {
+  const [short, long] = ['1 + 2', '1 + 2 + 3 + 4'].map(s => measure(parseLatex(s)));
+  assert.ok(long.width > short.width && long.height === short.height);
+  assert.ok(measure(parseLatex(FRACTION)).height > short.height);
+});
+
+test('bad LaTeX is no crash', () => {
+  for (const s of ['', '\\frac', '\\frac{1', '}{', '\\hline', '\\begin{array}{r}']) measure(parseLatex(s));
+});

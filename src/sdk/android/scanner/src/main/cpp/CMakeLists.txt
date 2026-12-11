@@ -1,0 +1,11 @@
+cmake_minimum_required(VERSION 3.24)
+project(mathocr_jni CXX)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_VISIBILITY_PRESET hidden)
+add_compile_options(-ffunction-sections -fdata-sections)
+add_subdirectory(../../../../../../vision_pipeline vision_pipeline)
+add_subdirectory(../../../../../shared shared)
+
+add_library(mathocr_jni SHARED jni.cpp)
+target_link_libraries(mathocr_jni PRIVATE mathocr mathocr_shared jnigraphics)
+target_link_options(mathocr_jni PRIVATE -Wl,--gc-sections -Wl,--exclude-libs,ALL -Wl,-z,max-page-size=16384)

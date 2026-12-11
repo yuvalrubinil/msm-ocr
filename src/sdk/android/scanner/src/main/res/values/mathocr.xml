@@ -1,0 +1,24 @@
+<resources>
+    <style name="mathocr_Scanner" parent="@android:style/Theme.DeviceDefault.NoActionBar">
+        <item name="android:windowBackground">@android:color/black</item>
+    </style>
+
+    <!-- To translate or change these, have strings of the same names in your app. -->
+    <string name="mathocr_aim">Point the camera at an exercise</string>
+    <string name="mathocr_no_camera">Allow the camera in Settings</string>
+    <string name="mathocr_failed">The camera isn\'t working</string>
+    <string name="mathocr_title">Check the Exercise</string>
+    <string name="mathocr_help">Tap anything to fix it</string>
+    <string name="mathocr_done">Use Exercise</string>
+    <string name="mathocr_cancel">Cancel</string>
+    <string name="mathocr_close">Close</string>
+    <string name="mathocr_list">Exercises</string>
+    <string name="mathocr_more">Scan More</string>
+    <string name="mathocr_confirm">Confirm</string>
+    <string name="mathocr_remove">Remove</string>
+    <string name="mathocr_delete">Delete</string>
+    <string name="mathocr_fraction">Fraction</string>
+    <string name="mathocr_blank">Blank</string>
+    <string name="mathocr_left">Left</string>
+    <string name="mathocr_right">Right</string>
+</resources>

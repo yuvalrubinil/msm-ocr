@@ -1,0 +1,4 @@
+framework module MathOcrCore {
+    umbrella header "mathocr_core.h"
+    export *
+}

@@ -1,0 +1,44 @@
+# Builds and tests the iOS SDK on GitHub's Macs, for when there's no Mac at hand.
+name: iOS
+on:
+  workflow_dispatch:
+  push:
+    paths: [src/sdk/ios/**, src/sdk/shared/**, src/sdk/react-native/**, src/vision_pipeline/**, assets/model/**, msm-ocr.podspec, .github/workflows/ios.yml]
+permissions:
+  contents: read
+jobs:
+  swift:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - run: src/sdk/ios/build-core.sh
+      - uses: actions/upload-artifact@v4
+        with: { name: MathOcrCore, path: src/sdk/ios/MathOcrCore.xcframework }
+      - name: Build for iPhone
+        run: xcodebuild -project src/sdk/ios/Example/MathOcrExample.xcodeproj -scheme MathOcrExample -destination generic/platform=iOS CODE_SIGNING_ALLOWED=NO build -quiet
+      - name: Test in the simulator
+        run: |
+          phone=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')
+          xcodebuild -project src/sdk/ios/Example/MathOcrExample.xcodeproj -scheme MathOcrExample -destination "id=$phone" -resultBundlePath result.xcresult test -quiet
+      - if: always()
+        run: xcrun xcresulttool export attachments --path result.xcresult --output-path screenshots
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: screenshots, path: screenshots }
+  react-native:
+    needs: swift
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v4
+        with: { name: MathOcrCore, path: src/sdk/ios/MathOcrCore.xcframework }
+      - run: npm ci
+        working-directory: src/sdk/react-native/example
+      - run: pod install
+        working-directory: src/sdk/react-native/example/ios
+      - run: xcodebuild -workspace MathOcrExample.xcworkspace -scheme MathOcrExample -configuration Release -destination "generic/platform=iOS Simulator" CODE_SIGNING_ALLOWED=NO build -quiet
+        working-directory: src/sdk/react-native/example/ios

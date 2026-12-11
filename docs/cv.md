@@ -1,0 +1,32 @@
+# 1. cv: find the symbols
+
+**In:** a photo. **Out:** pieces of ink, usually one symbol each.
+
+No AI here, only classic image processing (OpenCV). The code is in `src/vision_pipeline/cv/`.
+
+## Clean the photo (`clean.cpp`)
+
+1. Resize it, so that its long side is 1600 pixels.
+2. Compare every pixel to the paper around it. This removes shadows.
+3. Keep only what's dark enough to be ink. Notebook lines, stains and ink from the other side of the page are too pale.
+
+The result is a black and white picture of only the ink.
+
+## Cut it into pieces (`find.cpp`)
+
+1. **Find:** ink that touches is one piece.
+2. **Fix:** cut long lines loose from digits, separate blurry neighbors, join broken strokes.
+3. **Recognize the easy ones by shape:** `−`, `=`, `÷`, `:`, dots, commas and long lines. The CNN never sees these.
+4. **Throw away** specks, frames and drawings.
+
+Everything else is called a *glyph*. It's scaled to a 32×32 image and goes to the [CNN](cnn.md).
+
+Sizes are compared to the page's typical digit height, so it works from near and far.
+
+## See it
+
+```sh
+build/find_symbols --out boxes photo.jpg   # saves the photo with a box around every symbol
+```
+
+Next: [cnn](cnn.md)

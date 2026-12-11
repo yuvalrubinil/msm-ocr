@@ -1,0 +1,16 @@
+/assets/dataset/
+/assets/models/
+/assets/eval/
+.venv/
+__pycache__/
+build/
+node_modules/
+.cxx/
+.gradle/
+local.properties
+/src/sdk/react-native/android/maven/
+/src/sdk/ios/MathOcrCore.xcframework/
+/src/sdk/react-native/example/ios/Pods/
+/src/sdk/react-native/example/ios/Podfile.lock
+xcuserdata/
+.swiftpm/

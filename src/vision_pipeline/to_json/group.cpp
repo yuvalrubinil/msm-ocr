@@ -1,0 +1,725 @@
+#include "to_json/group.h"
+#include <algorithm>
+#include <cmath>
+#include <map>
+
+namespace mathocr {
+
+namespace {
+
+const double kRad = 3.14159265358979 / 180;
+
+bool isDigit(char c) { return c >= '0' && c <= '9'; }
+
+double median(std::vector<double> v, double otherwise) {
+    if (v.empty()) return otherwise;
+    std::nth_element(v.begin(), v.begin() + v.size() / 2, v.end());
+    return v[v.size() / 2];
+}
+
+// One element of a horizontal exercise: a symbol, or a whole fraction.
+struct Item {
+    char ch;  // like Token::ch, plus 'F' fraction and '_' blank answer line
+    double x, y, w, h;
+    std::vector<int> tokens;
+    std::string text;  // of a fraction
+    double right() const { return x + w; }
+    double cx() const { return x + w / 2; }
+    double cy() const { return y + h / 2; }
+};
+
+class Grouper {
+public:
+    explicit Grouper(const std::vector<Token>& tokens) : t(tokens), used(tokens.size(), false) {}
+
+    std::vector<Exercise> run() {
+        std::vector<double> heights, tilts;
+        for (const Token& k : t)
+            if (isDigit(k.ch)) heights.push_back(k.h);
+        if (heights.empty()) return {};
+        H = median(heights, 40);
+        for (const Token& k : t)
+            if (k.ch == '-' && k.w > 2 * H) tilts.push_back(k.angle);
+        tilt = std::tan(median(tilts, 0) * kRad);
+        divisions();
+        verticals();
+        horizontals();
+        std::sort(out.begin(), out.end(), [&](const Exercise& a, const Exercise& b) {
+            int ra = int(a.box.y / (H * 2)), rb = int(b.box.y / (H * 2));
+            return ra != rb ? ra < rb : a.box.x < b.box.x;
+        });
+        return out;
+    }
+
+private:
+    const std::vector<Token>& t;
+    std::vector<bool> used;
+    std::vector<Exercise> out;
+    std::map<int, char> bars;  // bars that aren't a minus: '_' a line, '/' a fraction bar
+    double H = 40, tilt = 0;  // digit height; the page's slope
+
+    double cx(int i) const { return t[i].x + t[i].w / 2; }
+    double cy(int i) const { return t[i].y + t[i].h / 2; }
+    // Could be part of a number: digits, a '/' that may be a 1, or something the CNN couldn't name.
+    bool numberish(int i, double h) const {
+        const Token& k = t[i];
+        if (used[i]) return false;
+        if (isDigit(k.ch)) return k.h > h * .55;
+        if (k.ch == '/') return !k.sure && k.h > h * .5;
+        return k.ch == '#' && k.h > h * .6 && k.h < h * 1.6 && k.w < h * 1.2 && k.digitConfidence > .1;
+    }
+    char digitOf(int i) const { return isDigit(t[i].ch) ? t[i].ch : t[i].ch == '/' ? '1' : t[i].digit; }
+    float confidenceOf(int i) const { return isDigit(t[i].ch) || t[i].ch != '#' ? t[i].confidence : t[i].digitConfidence; }
+
+    std::string number(const std::vector<int>& row) const {
+        std::string s;
+        bool point = false;
+        for (size_t k = 0; k < row.size(); k++) {
+            s += digitOf(row[k]);
+            if (!point && k + 1 < row.size() && pointBetween(row[k], row[k + 1], row.size() - k - 1 == 3)) point = true, s += '.';
+        }
+        return s;
+    }
+
+    // In tiny print a comma looks like a dot, but a tall one. It only counts with three digits after it.
+    static bool tall(double w, double h) { return h > w * 1.6; }
+
+    // Is there a decimal point between two digits? A dot at the bottom; commas only separate thousands.
+    bool pointBetween(int a, int b, bool thousands) const {
+        double h = (t[a].h + t[b].h) / 2, end = t[a].x + t[a].w, low = (t[a].y + t[a].h + t[b].y + t[b].h) / 2;
+        if (t[b].x - end > h * 1.3) return false;
+        for (int i = 0; i < int(t.size()); i++) {
+            if (used[i] || t[i].ch != '.' || (thousands && tall(t[i].w, t[i].h)) || t[i].h < h * .06 || t[i].h > h * .5) continue;
+            if (cx(i) > end - h * .15 && cx(i) < t[b].x + h * .15 && cy(i) > low - h * .28 && cy(i) < low + h * .25) return true;
+        }
+        return false;
+    }
+
+    // ---------- long division ----------
+    //
+    //      21
+    //   -----+
+    //     84 | 4      the line's right end meets the bar
+    //   - 8           the working, which is left out
+
+    struct Division {
+        int line, bar;
+        double h, barU;
+        std::vector<int> dividend, divisor, answer;
+    };
+
+    void divisions() {
+        std::vector<Division> all;
+        double u, v;
+        for (int line = 0; line < int(t.size()); line++) {
+            if (t[line].ch != '-' || t[line].w < H * .9 || std::abs(t[line].angle) > 22) continue;
+            const double half = t[line].w / 2;
+            std::vector<double> near;
+            for (int i = 0; i < int(t.size()); i++) {
+                place(line, i, u, v);
+                if (isDigit(t[i].ch) && std::abs(u) < half && v > 0 && v < 2 * H) near.push_back(t[i].h);
+            }
+            Division d{line, -1, std::max(H * .4, median(near, H)), 0, {}, {}, {}};
+            const double h = d.h;
+            // The bar may be read as a 1, a slash or anything else. Unlike a 1, it starts right at the line.
+            double best = 1e9;
+            for (int i = 0; i < int(t.size()); i++) {
+                const Token& k = t[i];
+                if (used[i] || k.w > k.h * .5 || k.h < h * .9 || k.h > h * 4) continue;
+                place(line, i, u, v);
+                double top = v - k.h / 2;
+                if (std::abs(u - half) > h * .7 || std::abs(top) > h * .35) continue;
+                // Of two candidates the longer one, such as before the 1 of a 14.
+                double score = std::abs(top) - k.h;
+                if (score < best) best = score, d.bar = i, d.barU = u;
+            }
+            if (d.bar < 0 || subtractsAbove(line, h)) continue;
+            // The dividend: the row under the line, up to the bar.
+            std::vector<std::pair<double, int>> found;
+            double rowV = h * 1.7;
+            for (int pass = 0; pass < 2; pass++)
+                for (int i = 0; i < int(t.size()); i++) {
+                    if (i == d.bar || !numberish(i, h)) continue;
+                    place(line, i, u, v);
+                    if (u < -half - h * .4 || u > d.barU || v < h * .2) continue;
+                    if (pass == 0) rowV = std::min(rowV, v);
+                    else if (v < rowV + h * .55 && rowV < h * 1.6) found.push_back({u, i});
+                }
+            std::sort(found.begin(), found.end());
+            for (auto& f : found) d.dividend.push_back(f.second);
+            if (d.dividend.empty() || d.barU - found.back().first > h * 2) continue;
+            // The divisor: right of the bar.
+            found.clear();
+            for (int i = 0; i < int(t.size()); i++) {
+                if (i == d.bar || !numberish(i, h)) continue;
+                place(line, i, u, v);
+                if (u > d.barU && std::abs(v - rowV) < h * .65) found.push_back({u, i});
+            }
+            std::sort(found.begin(), found.end());
+            double end = t[d.bar].x + t[d.bar].w;
+            for (auto& f : found) {
+                const Token& k = t[f.second];
+                if (d.divisor.size() == 3 || k.x - end > h * (d.divisor.empty() ? 1.1 : .85)) break;
+                d.divisor.push_back(f.second);
+                end = k.x + k.w;
+            }
+            if (d.divisor.empty() || d.divisor.size() > d.dividend.size()) continue;  // stray text, if the divisor is longer
+            for (int i : d.dividend) used[i] = true;
+            for (int i : d.divisor) used[i] = true;
+            used[line] = used[d.bar] = true;
+            all.push_back(d);
+        }
+        for (Division& d : all) {
+            double mid, end;
+            auto above = row(d.line, d.h, 0, -1, d.h * 1.7, mid);
+            place(d.line, d.dividend.back(), end, v);
+            if (!above.empty()) place(d.line, above.back(), u, v);
+            if (above.empty() || above.size() > d.dividend.size() || std::abs(u - end) > d.h * 1.3) continue;
+            d.answer = above;
+            for (int i : d.answer) used[i] = true;
+        }
+        for (Division& d : all) emit(d);
+    }
+
+    // "+", "-" or "*" left of two rows above the line: it's a vertical exercise.
+    bool subtractsAbove(int line, double h) const {
+        for (int i = 0; i < int(t.size()); i++) {
+            const Token& k = t[i];
+            double u, v;
+            place(line, i, u, v);
+            bool op = k.ch == '+' || k.ch == '*' || (k.ch == '-' && k.w < h * 1.1);
+            if (op && i != line && u < -t[line].w / 2 + h * .8 && u > -t[line].w / 2 - h && v < -h * .3 && v > -h * 2.6) return true;
+        }
+        return false;
+    }
+
+    // Everything written under a division, if there's a subtraction there.
+    std::vector<int> working(const Division& d) const {
+        double left = -t[d.line].w / 2 - d.h * 1.5, right = d.barU + d.h * .5, u, v, top, bottom = 0;
+        place(d.line, d.dividend[0], u, top);
+        bottom = top + d.h * .5;
+        std::vector<int> found;
+        std::vector<bool> taken = used;
+        bool line = false;
+        for (bool more = true; more;) {
+            more = false;
+            for (int i = 0; i < int(t.size()); i++) {
+                if (taken[i]) continue;
+                place(d.line, i, u, v);
+                double half = t[i].ch == '-' ? 0 : t[i].h / 2;
+                if (u < left || u > right || v < top + d.h * .5 || v - half > bottom + d.h) continue;
+                taken[i] = more = true;
+                found.push_back(i);
+                bottom = std::max(bottom, v + half);
+                line = line || (t[i].ch == '-' && t[i].w > d.h * .7);
+            }
+        }
+        return line ? found : std::vector<int>{};
+    }
+
+    void emit(const Division& d) {
+        Exercise x;
+        x.layout = "long division";
+        x.operands = {number(d.dividend), number(d.divisor)};
+        x.operators = {"/"};
+        x.answer = number(d.answer);
+        bars[d.line] = '_';
+        x.parts = {numberPart(d.dividend), {Part::Operator, "/", "", "", boxOf({d.bar})}, numberPart(d.divisor), {Part::Equals, "", "", "", boxOf({d.line})}};
+        if (d.answer.empty()) x.parts.push_back({Part::Blank, "", "", "", boxOf({d.line})});
+        else x.parts.push_back(numberPart(d.answer));
+        std::vector<int> all = d.dividend, extra = working(d);
+        all.insert(all.end(), d.divisor.begin(), d.divisor.end());
+        all.insert(all.end(), d.answer.begin(), d.answer.end());
+        finish(x, all);
+        all.insert(all.end(), {d.line, d.bar});
+        for (int i : extra) used[i] = true, all.push_back(i);
+        out.back().box = boxOf(all);
+    }
+
+    // ---------- vertical ----------
+
+    struct Vertical {
+        int line = -1, op = -1;
+        double h = 0;                        // digit height around here
+        std::vector<std::vector<int>> rows;  // bottom row first
+        std::vector<int> answer;
+        bool unknown = false;                // the answer is a "?"
+    };
+
+    // Position relative to the middle of a line: along it, and down from it.
+    void place(int line, int i, double& u, double& v) const {
+        double dx = cx(i) - cx(line), dy = cy(i) - cy(line), a = t[line].angle * kRad;
+        u = dx * std::cos(a) + dy * std::sin(a);
+        v = dy * std::cos(a) - dx * std::sin(a);
+    }
+
+    // The number row nearest to height `from`, going up (-1) or down (+1). Sorted left to right.
+    std::vector<int> row(int line, double h, double from, int way, double reach, double& mid, double slackLeft = .25) const {
+        std::vector<int> found;
+        int seed = -1;
+        double best = reach, u, v, seedV = 0;
+        for (int i = 0; i < int(t.size()); i++) {
+            if (!numberish(i, h)) continue;
+            place(line, i, u, v);
+            if (u > t[line].w / 2 + h * .25 || u < -t[line].w / 2 - h * .25) continue;
+            double d = (v - from) * way;
+            if (d > h * .2 && d < best) best = d, seed = i, seedV = v;
+        }
+        if (seed < 0) return found;
+        std::vector<std::pair<double, int>> sorted;
+        double sum = 0;
+        for (int i = 0; i < int(t.size()); i++) {
+            if (!numberish(i, h)) continue;
+            place(line, i, u, v);
+            if (u > t[line].w / 2 + h * .25 || u < -t[line].w / 2 - h * slackLeft || std::abs(v - seedV) > h * .55 || (v - from) * way < h * .2) continue;
+            sorted.push_back({u, i});
+            sum += v;
+        }
+        std::sort(sorted.begin(), sorted.end());
+        mid = sum / sorted.size();
+        // A digit far from the others is a label.
+        for (auto& s : sorted) found.push_back(s.second);
+        while (found.size() > 1 && cx(found[1]) - cx(found[0]) > h * 2.3) found.erase(found.begin());
+        return found;
+    }
+
+    void verticals() {
+        std::vector<Vertical> all;
+        std::vector<int> lines;
+        for (int i = 0; i < int(t.size()); i++)
+            if (t[i].ch == '-' && t[i].w > H * 1.1 && std::abs(t[i].angle) < 22 && !isBlank(i)) lines.push_back(i);
+        std::sort(lines.begin(), lines.end(), [&](int a, int b) { return cy(a) < cy(b); });
+        for (int line : lines) {
+            Vertical e;
+            e.line = line;
+            std::vector<double> near;
+            for (int i = 0; i < int(t.size()); i++) {
+                double u, v;
+                place(line, i, u, v);
+                if (isDigit(t[i].ch) && std::abs(u) < t[line].w / 2 && v < 0 && v > -4 * H) near.push_back(t[i].h);
+            }
+            double h = e.h = std::max(H * .4, median(near, H)), m1, m2, u, v;
+            auto r1 = row(line, h, 0, -1, h * 1.9, m1);
+            if (r1.empty()) continue;
+            auto r2 = row(line, h, m1 - h * .35, -1, h * 2, m2);
+            if (r2.empty()) continue;
+            double left = 1e9;
+            for (int i : r1) place(line, i, u, v), left = std::min(left, u);
+            double best = -1;
+            for (int i = 0; i < int(t.size()); i++) {
+                const Token& k = t[i];
+                bool op = k.ch == '+' || k.ch == '*' || (k.ch == '/' && k.sure) || (k.ch == '-' && k.w < h * 1.4);
+                if (used[i] || !op || i == line) continue;
+                place(line, i, u, v);
+                if (u >= left || u < -t[line].w / 2 - h || v > m1 + h * .8 || v < m2 - h * .6) continue;
+                double score = k.confidence - .3 * std::abs(v - m1) / h;
+                if (e.op < 0 || score > best) best = score, e.op = i;
+            }
+            if (e.op < 0) continue;
+            e.rows = {r1, r2};
+            used[line] = used[e.op] = true;
+            for (auto& r : e.rows)
+                for (int i : r) used[i] = true;
+            all.push_back(e);
+        }
+        // Only now that every operand is taken, whatever is left under a line is its answer.
+        for (Vertical& e : all) {
+            double mid;
+            e.answer = row(e.line, e.h, 0, 1, e.h * 1.5, mid, 1.3);
+            if (!e.answer.empty() && !belongs(e, e.answer)) e.answer.clear();
+            for (int i : e.answer) used[i] = true;
+            for (int i = 0; i < int(t.size()) && e.answer.empty(); i++) {
+                double u, v;
+                place(e.line, i, u, v);
+                if (!used[i] && t[i].ch == '?' && std::abs(u) < t[e.line].w / 2 && v > 0 && v < e.h * 1.6) used[i] = e.unknown = true;
+            }
+        }
+        // More than two numbers to add: rows further up, equally spaced.
+        for (Vertical& e : all) {
+            while (t[e.op].ch == '+') {
+                double top = middle(e.line, e.rows.back()), space = middle(e.line, e.rows[0]) - middle(e.line, e.rows[1]), mid;
+                auto more = row(e.line, e.h, top - e.h * .35, -1, e.h * 2, mid);
+                if (more.empty() || std::abs(top - mid - space) > space * .15 || !belongs(e, more)) break;
+                for (int i : more) used[i] = true;
+                e.rows.push_back(more);
+            }
+            emit(e);
+        }
+    }
+
+    // Does this row end where the line's numbers end, with nothing beside it that makes it part of something else?
+    bool belongs(const Vertical& e, const std::vector<int>& r) const {
+        double u, v, end, top = 1e9, bottom = -1e9, left = 1e9, right = -1e9;
+        place(e.line, e.rows[0].back(), end, v);
+        place(e.line, r.back(), u, v);
+        if (std::abs(u - end) > e.h * .6) return false;
+        for (int i : r) {
+            left = std::min(left, t[i].x), right = std::max(right, t[i].x + t[i].w);
+            top = std::min(top, t[i].y), bottom = std::max(bottom, t[i].y + t[i].h);
+        }
+        for (int i = 0; i < int(t.size()); i++) {
+            if (used[i] || std::find(r.begin(), r.end(), i) != r.end()) continue;
+            const Token& k = t[i];
+            bool beside = cy(i) > top && cy(i) < bottom && k.x < right + e.h * 1.3 && k.x + k.w > left - e.h * 1.3;
+            bool op = k.ch == '+' || k.ch == '*' || k.ch == '=' || k.ch == '/' || (k.ch == '-' && k.w < e.h * 1.4);
+            // A bar just below: the top of a fraction, or an operand of the next exercise.
+            bool under = k.ch == '-' && cy(i) > bottom - e.h * .1 && cy(i) < bottom + e.h * .7 && cx(i) > left - e.h * .4 && cx(i) < right + e.h * .4;
+            bool over = k.ch == '-' && cy(i) < top + e.h * .1 && cy(i) > top - e.h * .7 && cx(i) > left - e.h * .4 && cx(i) < right + e.h * .4;
+            if ((beside && op) || under || over) return false;
+        }
+        return true;
+    }
+
+    double middle(int line, const std::vector<int>& r) const {
+        double sum = 0, u, v;
+        for (int i : r) place(line, i, u, v), sum += v;
+        return sum / r.size();
+    }
+
+    Box boxOf(const std::vector<int>& tokens) const {
+        double x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+        for (int i : tokens) {
+            const Token& k = t[i];
+            x0 = std::min(x0, k.x), y0 = std::min(y0, k.y), x1 = std::max(x1, k.x + k.w), y1 = std::max(y1, k.y + k.h);
+        }
+        return {int(x0), int(y0), int(x1 - x0), int(y1 - y0)};
+    }
+
+    Part numberPart(const std::vector<int>& row) const { return {Part::Number, number(row), "", "", boxOf(row)}; }
+
+    void emit(const Vertical& e) {
+        Exercise x;
+        x.layout = "vertical";
+        bars[e.line] = '_';
+        std::vector<int> all;
+        for (size_t r = e.rows.size(); r--;) {
+            x.operands.push_back(number(e.rows[r]));
+            if (r + 1 < e.rows.size()) x.parts.push_back({Part::Operator, std::string(1, t[e.op].ch), "", "", boxOf({e.op})});
+            x.parts.push_back(numberPart(e.rows[r]));
+            if (r == 0) all.push_back(e.op);
+            all.insert(all.end(), e.rows[r].begin(), e.rows[r].end());
+        }
+        x.operators.assign(x.operands.size() - 1, std::string(1, t[e.op].ch));
+        x.answer = number(e.answer);
+        x.parts.push_back({Part::Equals, "", "", "", boxOf({e.line})});
+        if (!e.answer.empty()) x.parts.push_back(numberPart(e.answer));
+        all.push_back(e.line);
+        all.insert(all.end(), e.answer.begin(), e.answer.end());
+        finish(x, all);
+    }
+
+    static std::string latex(const Exercise& x) {
+        auto op = [](const std::string& v) { return v == "*" ? "\\times" : v == "/" ? "\\div" : v; };
+        auto orBlank = [](const std::string& v) { return v.empty() ? std::string("\\square") : v; };
+        std::string s;
+        if (x.layout == "vertical") {
+            // Numbers one above the other, lined up on the right.
+            s = "\\begin{array}{r}";
+            for (size_t i = 0; i < x.parts.size(); i++) {
+                const Part& p = x.parts[i];
+                if (p.type == Part::Equals) s += " \\\\ \\hline";
+                else if (p.type == Part::Operator) s += " \\\\ " + op(p.value);
+                else s += " " + p.value;
+            }
+            return s + " \\end{array}";
+        }
+        for (const Part& p : x.parts) {
+            if (!s.empty()) s += " ";
+            switch (p.type) {
+                case Part::Number: s += p.value; break;
+                case Part::Fraction: s += "\\frac{" + orBlank(p.numerator) + "}{" + orBlank(p.denominator) + "}"; break;
+                case Part::Operator: s += op(p.value); break;
+                case Part::Equals: s += "="; break;
+                case Part::Blank: s += "\\square"; break;
+            }
+        }
+        return s;
+    }
+
+    void finish(Exercise& x, const std::vector<int>& tokens) {
+        for (const Part& p : x.parts) {
+            auto orBlank = [](const std::string& v) { return v.empty() ? std::string("_") : v; };
+            x.text += p.type == Part::Equals ? "=" : p.type == Part::Blank ? "_" : p.type == Part::Fraction ? orBlank(p.numerator) + "/" + orBlank(p.denominator) : p.value;
+        }
+        x.latex = latex(x);
+        x.confidence = 1;
+        for (int i : tokens) {
+            const Token& k = t[i];
+            x.confidence = std::min(x.confidence, confidenceOf(i));
+            char c = k.ch == '#' ? k.digit : k.ch;
+            if (c == '-' && bars.count(i)) c = bars.at(i);
+            x.symbols.push_back({std::string(1, c), {int(k.x), int(k.y), int(k.w), int(k.h)}, confidenceOf(i)});
+        }
+        x.box = boxOf(tokens);
+        out.push_back(std::move(x));
+    }
+
+    // ---------- horizontal ----------
+
+    // A long line right after "=" is an empty answer.
+    bool isBlank(int line) const {
+        for (int i = 0; i < int(t.size()); i++) {
+            if (t[i].ch != '=') continue;
+            double gap = t[line].x - t[i].x - t[i].w, dy = cy(line) - cy(i);
+            if (gap > -H * .3 && gap < H * 1.5 && dy > -H * .4 && dy < H * 1.1) return true;
+        }
+        return false;
+    }
+
+    // Numbers right above or below a fraction bar.
+    std::vector<int> part(int bar, int way) const {
+        std::vector<std::pair<double, int>> found;
+        for (int i = 0; i < int(t.size()); i++) {
+            if (!numberish(i, H)) continue;
+            double gap = way < 0 ? t[bar].y - t[i].y - t[i].h : t[i].y - t[bar].y - t[bar].h;
+            double pad = std::max(H * .15, t[bar].w * .2);
+            if ((cy(i) - cy(bar)) * way < 0 || gap < -H * .5 || gap > H * .6) continue;
+            if (cx(i) > t[bar].x - pad && cx(i) < t[bar].x + t[bar].w + pad) found.push_back({cx(i), i});
+        }
+        std::sort(found.begin(), found.end());
+        std::vector<int> r;
+        for (auto& f : found) r.push_back(f.second);
+        return r;
+    }
+
+    // Is it level with an "=" or a "+" on either side?
+    bool inRow(int bar) const {
+        for (int i = 0; i < int(t.size()); i++) {
+            if (t[i].ch != '=' && t[i].ch != '+') continue;
+            double gap = t[i].x > t[bar].x ? t[i].x - t[bar].x - t[bar].w : t[bar].x - t[i].x - t[i].w;
+            if (gap > -H * .3 && gap < H * (t[i].ch == '=' ? 5 : 1.5) && std::abs(cy(i) - cy(bar) - tilt * (cx(i) - cx(bar))) < H * .35) return true;
+        }
+        return false;
+    }
+
+    void horizontals() {
+        std::vector<Item> items;
+        for (int i = 0; i < int(t.size()); i++) {
+            if (used[i] || t[i].ch != '-' || t[i].w > H * 2.2 || t[i].w < H * .35) continue;
+            auto n = part(i, -1), d = part(i, 1);
+            // 3/_ and _/3 look like a blank answer line or a minus, unless they're clearly in an exercise.
+            if ((n.empty() && d.empty()) || ((n.empty() || d.empty()) && !inRow(i))) continue;
+            auto orBlank = [&](const std::vector<int>& r) { return r.empty() ? std::string("_") : number(r); };
+            Item f{'F', t[i].x, cy(i) - H / 2, t[i].w, H, n, orBlank(n) + "/" + orBlank(d)};
+            f.tokens.push_back(i);
+            bars[i] = '/';
+            f.tokens.insert(f.tokens.end(), d.begin(), d.end());
+            for (int k : f.tokens) used[k] = true;
+            items.push_back(f);
+        }
+        for (int i = 0; i < int(t.size()); i++) {
+            const Token& k = t[i];
+            if (used[i] || k.ch == ',') continue;
+            if (k.ch == '#' && k.h < H * .5) continue;  // a speck
+            char c = k.ch;
+            if (c == '-' && isBlank(i) && k.w > H * .8) c = bars[i] = '_';
+            else if (c == '-' && k.w > H * 1.4) continue;
+            items.push_back({c, k.x, k.y, k.w, k.h, {i}, ""});
+        }
+        for (auto& chain : chains(items)) parse(chain);
+    }
+
+    // Is b next to a, on its right? Returns the gap, or -1e9.
+    double follows(const Item& a, const Item& b) const {
+        double gap = b.x - a.right();
+        auto num = [](char c) { return isDigit(c) || c == '#'; };
+        const double H = std::max(this->H, std::min(a.h, b.h));
+        double reach = (a.ch == '=' && b.ch == 'F') || (a.ch == 'F' && b.ch == '=') ? 5 : a.ch == '=' || b.ch == '=' ? 2.2 : num(a.ch) && num(b.ch) ? .8 : 1.5;
+        if (b.cx() <= a.cx() || gap < -H * .5 || gap > H * reach) return -1e9;
+        double dy = std::abs(b.cy() - a.cy() - tilt * (b.cx() - a.cx()));
+        double tol = a.ch == '_' || b.ch == '_' ? 1 : a.ch == '.' || b.ch == '.' ? .8 : .55;
+        return dy < H * tol ? gap : -1e9;
+    }
+
+    std::vector<std::vector<Item>> chains(const std::vector<Item>& items) const {
+        int n = int(items.size());
+        std::vector<int> next(n, -1), prev(n, -1);
+        auto nearest = [&](int i, bool toRight) {
+            int best = -1;
+            double least = 1e9;
+            for (int j = 0; j < n; j++) {
+                if (j == i) continue;
+                double gap = toRight ? follows(items[i], items[j]) : follows(items[j], items[i]);
+                if (gap > -1e8 && gap < least) least = gap, best = j;
+            }
+            return best;
+        };
+        for (int i = 0; i < n; i++) {
+            int j = nearest(i, true);
+            if (j >= 0 && nearest(j, false) == i) next[i] = j, prev[j] = i;
+        }
+        std::vector<std::vector<Item>> all;
+        for (int i = 0; i < n; i++) {
+            if (prev[i] >= 0) continue;
+            std::vector<Item> chain;
+            for (int j = i; j >= 0; j = next[j]) chain.push_back(items[j]);
+            all.push_back(chain);
+        }
+        return all;
+    }
+
+    // Cut a chain at labels such as "3." and ".3", then read exercises from what's left.
+    void parse(const std::vector<Item>& chain) {
+        std::vector<std::vector<Item>> parts(1);
+        for (size_t i = 0; i < chain.size(); i++) {
+            Item k = chain[i];
+            const Item* before = i > 0 ? &chain[i - 1] : nullptr;
+            const Item* after = i + 1 < chain.size() ? &chain[i + 1] : nullptr;
+            if (k.ch == '.' && before && after) {
+                // A decimal point: low, and tight between two digits.
+                auto digit = [&](const Item& m) { return isDigit(m.ch) || (m.ch == '/' && !t[m.tokens[0]].sure); };
+                double h = (before->h + after->h) / 2, base = (before->y + before->h + after->y + after->h) / 2;
+                bool point = digit(*before) && digit(*after) && k.x - before->right() < h * .4 && after->x - k.right() < h * .4 && k.cy() > base - h * .28;
+                size_t digits = 0;
+                while (i + 1 + digits < chain.size() && isDigit(chain[i + 1 + digits].ch)) digits++;
+                if (point && digits == 3 && tall(k.w, k.h)) continue;  // a comma
+                if (point) {
+                    parts.back().push_back(k);
+                    continue;
+                }
+                bool low = k.cy() > before->cy() + std::max(before->h, H * .6) * .24;
+                // A dot closer to the digits after it than to what's before it is a label's: "23+4  .3".
+                double gapBefore = k.x - before->right(), gapAfter = after->x - k.right();
+                bool label = gapBefore > H * .45 && gapAfter < gapBefore * .5;
+                if (!low && !label) k.ch = '*';
+            }
+            if (k.ch != '.' && k.ch != '#') {
+                parts.back().push_back(k);
+                continue;
+            }
+            // The digits next to the cut are a label: "3." on its left or ".3" on its right, whichever is closer.
+            double toLeft = before && isDigit(before->ch) ? k.x - before->right() : 1e9;
+            double toRight = after && isDigit(after->ch) ? after->x - k.right() : 1e9;
+            std::vector<Item>& left = parts.back();
+            if (k.ch == '#' || toLeft <= toRight) {
+                double x = k.x;
+                while (after && !left.empty() && isDigit(left.back().ch) && x - left.back().right() < H * .5) x = left.back().x, left.pop_back();
+            } else {
+                for (double x = k.right(); i + 1 < chain.size() && isDigit(chain[i + 1].ch) && chain[i + 1].x - x < H * .5; i++) x = chain[i + 1].right();
+            }
+            parts.emplace_back();
+        }
+        for (auto& p : parts) read(p);
+    }
+
+    void read(std::vector<Item>& s) {
+        auto isNum = [&](size_t i) { return i < s.size() && (isDigit(s[i].ch) || s[i].ch == 'F'); };
+        // A '/' with no number on one side is a 1.
+        for (size_t i = 0; i < s.size(); i++)
+            if (s[i].ch == '/' && !t[s[i].tokens[0]].sure && !((i > 0 && isNum(i - 1)) && isNum(i + 1))) s[i].ch = '1';
+        auto isOp = [&](size_t i) { return i < s.size() && (s[i].ch == '+' || s[i].ch == '-' || s[i].ch == '*' || s[i].ch == '/'); };
+        auto inNumber = [&](size_t i) { return i < s.size() && (isDigit(s[i].ch) || s[i].ch == '.'); };
+        auto num = [&](size_t& i, std::string& text) {
+            if (!isNum(i)) return false;
+            text.clear();
+            if (s[i].ch == 'F') return text = s[i++].text, true;
+            while (inNumber(i)) text += s[i++].ch;
+            return true;
+        };
+        for (size_t start = 0; start < s.size();) {
+            size_t i = start, end;
+            Exercise x;
+            x.layout = "horizontal";
+            std::string text;
+            auto is = [&](size_t k, char c) { return k < s.size() && s[k].ch == c; };
+            auto isBlank = [&](size_t k) { return is(k, '?') || is(k, '_'); };
+            // "? = 2/4"
+            if (isBlank(start) && is(start + 1, '=') && is(start + 2, 'F') && !isOp(start + 3) && !is(start + 3, '=')) {
+                x.operands = {s[start + 2].text};
+                add(x, s, start, start + 3);
+                start += 3;
+                continue;
+            }
+            if (!num(i, text)) { start++; continue; }
+            x.operands.push_back(text);
+            while (isOp(i)) {
+                size_t j = i + 1;
+                if (!num(j, text)) break;
+                x.operators.push_back(std::string(1, s[i].ch));
+                x.operands.push_back(text);
+                i = j;
+            }
+            if (x.operators.empty()) {
+                // Nothing to calculate, but equal fractions: "15/45 = 3/9".
+                size_t j = i + 1, after = j;
+                bool fraction = is(start, 'F') || is(j, 'F'), whole = false;
+                if (is(i, '=') && fraction) {
+                    if (num(after, text)) {
+                        whole = !isOp(after);
+                        x.answer = text;
+                        while (whole && is(after, '=')) {
+                            size_t k = after + 1;
+                            if (!num(k, text) || isOp(k)) break;
+                            x.answer += "=" + text, after = k;
+                        }
+                    } else {
+                        whole = !is(j + 1, '=');
+                        if (isBlank(j)) after = j + 1;
+                    }
+                }
+                if (whole) add(x, s, start, after);
+                start = whole ? after : i;
+                continue;
+            }
+            size_t first = start;
+            end = i;
+            bool equals = i < s.size() && s[i].ch == '=';
+            if (equals) {
+                end = ++i;
+                size_t j = i;
+                // The answer, unless it starts the next exercise.
+                if (num(j, text) && !isOp(j) && !(j < s.size() && s[j].ch == '=')) x.answer = text, end = j;
+                else if (i < s.size() && (s[i].ch == '?' || s[i].ch == '_') && !(i + 1 < s.size() && s[i + 1].ch == '=')) end = i + 1;
+            } else if (start > 0 && s[start - 1].ch == '=') {
+                // Answer on the left: "? = 23*4".
+                equals = true;
+                first = start - 1;
+                if (first > 0 && (s[first - 1].ch == '?' || s[first - 1].ch == '_')) first--;
+                else if (first > 0 && s[first - 1].ch == 'F') x.answer = s[--first].text;
+                else while (first > 0 && inNumber(first - 1)) x.answer.insert(0, 1, s[--first].ch);
+            }
+            // With no "=", only a clear operator will do: "-" and "/" are too easily a stray mark.
+            bool clear = std::all_of(x.operators.begin(), x.operators.end(), [](const std::string& o) { return o == "+" || o == "*"; });
+            for (size_t k = first; k < end; k++)
+                for (int id : s[k].tokens) clear = clear && confidenceOf(id) >= .5;
+            if (equals || clear) add(x, s, first, end);
+            start = std::max(end, start + 1);
+        }
+    }
+
+    // Items first to end - 1 are an exercise.
+    void add(Exercise& x, const std::vector<Item>& s, size_t first, size_t end) {
+        x.layout = "horizontal";
+        std::vector<int> all;
+        for (size_t k = first; k < end; k++) {
+            const Item& m = s[k];
+            all.insert(all.end(), m.tokens.begin(), m.tokens.end());
+            if (isDigit(m.ch)) {
+                std::vector<int> digits = m.tokens;
+                std::string value(1, m.ch);
+                for (; k + 1 < end && (isDigit(s[k + 1].ch) || s[k + 1].ch == '.'); k++) {
+                    value += s[k + 1].ch;
+                    digits.push_back(s[k + 1].tokens[0]);
+                    all.push_back(s[k + 1].tokens[0]);
+                }
+                x.parts.push_back({Part::Number, value, "", "", boxOf(digits)});
+            } else if (m.ch == 'F') {
+                size_t slash = m.text.find('/');
+                auto known = [](const std::string& v) { return v == "_" ? std::string() : v; };
+                x.parts.push_back({Part::Fraction, "", known(m.text.substr(0, slash)), known(m.text.substr(slash + 1)), boxOf(m.tokens)});
+            } else if (m.ch == '=' || m.ch == '?' || m.ch == '_') {
+                x.parts.push_back({m.ch == '=' ? Part::Equals : Part::Blank, "", "", "", boxOf(m.tokens)});
+            } else {
+                x.parts.push_back({Part::Operator, std::string(1, m.ch), "", "", boxOf(m.tokens)});
+            }
+        }
+        for (int id : all) used[id] = true;
+        finish(x, all);
+    }
+};
+
+}  // namespace
+
+std::vector<Exercise> group(const std::vector<Token>& tokens) { return Grouper(tokens).run(); }
+
+}  // namespace mathocr
