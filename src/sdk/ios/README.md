@@ -44,4 +44,4 @@ It follows the phone's light or dark mode.
 
 - **Example:** `Example/MathOcrExample.xcodeproj`, after `build-core.sh`. Its UI test shows the simulator a picture instead of the camera.
 - **On Linux:** `Tests/run.sh` tests `Core.swift`.
-- **Without a Mac:** `.github/workflows/ios.yml` does all of it on GitHub.
+- **Without a Mac:** `.github/workflows/ios.yml` does all of it on GitHub, and `react-native.yml` the React Native app.

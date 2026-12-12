@@ -35,7 +35,7 @@ Then, by type of exercise: how many are right, right with a tap, and the average
 
 ## In CI
 
-On every push and pull request, GitHub Actions builds the pipeline, runs the tests and runs `benchmark.py --check`. It fails if an exercise that was read right isn't any more. Exercises that got better are listed, and don't fail it.
+On every push and pull request that changes the pipeline, `.github/workflows/benchmark.yml` builds it, runs the tests and runs `benchmark.py --check`. It fails if an exercise that was read right isn't any more. Exercises that got better are listed, and don't fail it.
 
 **After an improvement**, or a change you accept, save the result as the new baseline, and commit `baseline.json`:
 
@@ -49,7 +49,7 @@ python3 src/vision_pipeline/tools/benchmark.py --save
 
 Every run compares with the last release: after each number is how much it changed since then, in percentage points, and which exercises got better or worse.
 
-At a release, `release.sh` runs `benchmark.py --release <version>`. That keeps the results in `assets/benchmark/releases.json`, adds the table below, and the table goes into the release notes too. `--markdown` prints the table on its own.
+At a release, `npm run release <version>` runs `benchmark.py --release <version>`. That keeps the results in `assets/benchmark/releases.json`, adds the table below, and the table goes into the release notes too. `--markdown` prints the table on its own.
 
 ### before 0.1.0
 

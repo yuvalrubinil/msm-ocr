@@ -1,0 +1,11 @@
+# What building the Kotlin SDK needs: Java, and the NDK and CMake versions in src/sdk/android/scanner/build.gradle.kts.
+name: Android setup
+description: Java 21, and the NDK and CMake that the Kotlin SDK builds with
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-java@v4
+      with: { distribution: temurin, java-version: 21 }
+    - uses: gradle/actions/setup-gradle@v4
+    - shell: bash
+      run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;30.0.16248370" "cmake;3.31.6" >/dev/null'

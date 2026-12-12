@@ -1,0 +1,112 @@
+# On main, when package.json has a version that isn't on npm yet: run every check on this commit, on every platform,
+# and only if all of them pass, publish it to npm, tag it, and make the GitHub Release.
+# npm trusts this workflow (trusted publishing), so no token is stored anywhere.
+name: Release
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: release
+  cancel-in-progress: false # never stop a publish halfway
+jobs:
+  # Seconds, on Linux: is there anything to release? If not, nothing below runs, and no Mac minutes are used.
+  new-version:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      new: ${{ steps.version.outputs.new }}
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - id: version
+        run: |
+          v=$(node -p 'require("./package.json").version')
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          if npm view "msm-ocr@$v" version >/dev/null 2>&1; then
+            echo "new=false" >> "$GITHUB_OUTPUT"; echo "$v is already on npm: nothing to publish." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "new=true" >> "$GITHUB_OUTPUT"
+          fi
+      # Before any check runs, so that a forgotten step costs no Mac minutes.
+      - name: Release notes and tag
+        if: steps.version.outputs.new == 'true'
+        run: |
+          v=${{ steps.version.outputs.version }}
+          awk -v v="$v" 'index($0, "## [" v "]")==1 {f=1; next} /^## \[|^\[Unreleased\]:/ {f=0} f' CHANGELOG.md > notes.md
+          grep -q '[^[:space:]]' notes.md || { echo "::error::CHANGELOG.md has no section for $v. Run: npm run release $v"; exit 1; }
+          if git rev-parse -q --verify "refs/tags/v$v" >/dev/null && [ "$(git rev-list -n1 "v$v")" != "$GITHUB_SHA" ]; then
+            echo "::error::The tag v$v already exists on another commit"; exit 1
+          fi
+
+  # Every check, in full, whatever changed.
+  benchmark:
+    needs: new-version
+    if: needs.new-version.outputs.new == 'true'
+    uses: ./.github/workflows/benchmark.yml
+  android:
+    needs: new-version
+    if: needs.new-version.outputs.new == 'true'
+    uses: ./.github/workflows/android.yml
+  ios:
+    needs: new-version
+    if: needs.new-version.outputs.new == 'true'
+    uses: ./.github/workflows/ios.yml
+  react-native:
+    needs: new-version
+    if: needs.new-version.outputs.new == 'true'
+    uses: ./.github/workflows/react-native.yml
+
+  publish:
+    needs: [new-version, benchmark, android, ios, react-native]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write   # the tag and the GitHub Release
+      id-token: write   # npm trusted publishing, and provenance
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Release notes
+        run: |
+          v=${{ needs.new-version.outputs.version }}
+          awk -v v="$v" 'index($0, "## [" v "]")==1 {f=1; next} /^## \[|^\[Unreleased\]:/ {f=0} f' CHANGELOG.md > notes.md
+      # The one the iOS check built and tested, from this commit.
+      - uses: actions/download-artifact@v4
+        with: { name: MathOcrCore, path: src/sdk/ios/MathOcrCore.xcframework }
+      - uses: ./.github/actions/android-setup
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, registry-url: "https://registry.npmjs.org" }
+      - name: Build the package
+        run: |
+          v=${{ needs.new-version.outputs.version }}
+          npm install -g npm@latest   # trusted publishing needs npm 11.5+
+          npm pack   # builds the Android library first
+          aar=src/sdk/react-native/android/maven/com/mathocr/scanner/$v/scanner-$v.aar
+          for f in assets/mathocr/symbols.bin assets/mathocr/symbols.param jni/arm64-v8a/libmathocr_jni.so jni/x86_64/libmathocr_jni.so; do
+            unzip -l "$aar" | grep -q " $f$" || { echo "::error::$f is missing from the Android library"; exit 1; }
+          done
+          for f in msm-ocr.podspec src/sdk/react-native/ios/RCTMathOcr.mm src/sdk/ios/Sources/MathOcr/MathOcr.swift \
+                   src/sdk/ios/MathOcrCore.xcframework/Info.plist \
+                   src/sdk/ios/MathOcrCore.xcframework/ios-arm64/MathOcrCore.framework/MathOcrCore \
+                   src/sdk/ios/MathOcrCore.xcframework/ios-arm64_x86_64-simulator/MathOcrCore.framework/MathOcrCore; do
+            tar -tzf "msm-ocr-$v.tgz" | grep -qx "package/$f" || { echo "::error::$f is missing from the npm package"; exit 1; }
+          done
+          (cd src/sdk/react-native/android && zip -qr "$GITHUB_WORKSPACE/msm-ocr-kotlin-$v.zip" maven)
+      - name: Publish to npm
+        run: |
+          v=${{ needs.new-version.outputs.version }}
+          case "$v" in *-*) tag=next ;; *) tag=latest ;; esac   # 0.2.0-rc.1 goes to next, 0.2.0 to latest
+          npm publish "msm-ocr-$v.tgz" --tag "$tag" --provenance --access public
+      - name: Tag it and make the GitHub Release
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          v=${{ needs.new-version.outputs.version }}
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rev-parse -q --verify "refs/tags/v$v" >/dev/null || { git tag -a "v$v" -m "msm-ocr $v"; git push origin "v$v"; }
+          case "$v" in *-*) pre=--prerelease ;; *) pre= ;; esac
+          gh release create "v$v" $pre --title "msm-ocr $v" --notes-file notes.md "msm-ocr-$v.tgz" "msm-ocr-kotlin-$v.zip"
+          echo "Published msm-ocr $v: https://www.npmjs.com/package/msm-ocr/v/$v" >> "$GITHUB_STEP_SUMMARY"

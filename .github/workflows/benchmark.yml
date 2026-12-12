@@ -1,21 +1,32 @@
-# On every push and pull request: build the pipeline on Linux, run the tests, and the benchmark on real photos.
-# The benchmark fails if an exercise that was read right isn't any more (see docs/benchmark.md).
-name: CI
+# The pipeline: build it on Linux, run its tests and the benchmark on real photos, and show the table
+# compared with the last release. It fails if an exercise that was read right isn't any more (see docs/benchmark.md).
+name: Benchmark
 on:
   push:
+    paths: &paths
+      - src/vision_pipeline/**
+      - src/sdk/shared/**
+      - assets/model/**
+      - assets/benchmark/**
+      - .github/workflows/benchmark.yml
+      - "!**/*.md"
   pull_request:
+    paths: *paths
   workflow_dispatch:
+  workflow_call: # by release.yml
 permissions:
   contents: read
+# A newer push makes an older run useless. In a release (github.workflow is then "Release"), nothing is cancelled.
+concurrency:
+  group: benchmark-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.workflow == 'Benchmark' }}
 jobs:
-  linux:
+  benchmark:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
-      - uses: actions/setup-node@v4
-        with: { node-version: 22 }
       # opencv-mobile and ncnn, downloaded by CMake
       - uses: actions/cache@v4
         with:
@@ -29,8 +40,6 @@ jobs:
         run: for t in symbols layout repair; do build/test_$t; done
       - name: Test the SDK's shared C++
         run: uvx cmake -S src/sdk/shared -B build/shared && uvx cmake --build build/shared -j 4 && build/shared/test_shared
-      - name: Test the React Native LaTeX
-        run: node --test src/sdk/react-native/tests/latex.test.ts
       - name: Benchmark
         run: |
           set -o pipefail

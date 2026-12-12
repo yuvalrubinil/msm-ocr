@@ -1,0 +1,41 @@
+# The Kotlin SDK: build it, with the C++, and its example app. On Linux, so it costs no Mac minutes.
+name: Android
+on:
+  push:
+    paths: &paths
+      - src/sdk/android/**
+      - src/sdk/shared/**
+      - src/vision_pipeline/**
+      - assets/model/**
+      - .github/workflows/android.yml
+      - .github/actions/android-setup/**
+      - "!**/*.md"
+  pull_request:
+    paths: *paths
+  workflow_dispatch:
+  workflow_call: # by release.yml
+permissions:
+  contents: read
+# A newer push makes an older run useless. In a release (github.workflow is then "Release"), nothing is cancelled.
+concurrency:
+  group: android-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.workflow == 'Android' }}
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/android-setup
+      - name: Build the Kotlin SDK
+        run: npm run android
+      - name: Is everything in it?
+        run: |
+          v=$(node -p 'require("./package.json").version')
+          aar=src/sdk/react-native/android/maven/com/mathocr/scanner/$v/scanner-$v.aar
+          for f in assets/mathocr/symbols.bin assets/mathocr/symbols.param jni/arm64-v8a/libmathocr_jni.so jni/x86_64/libmathocr_jni.so; do
+            unzip -l "$aar" | grep -q " $f$" || { echo "::error::$f is missing from the Android library"; exit 1; }
+          done
+      - name: Build the example app
+        run: ./gradlew :example:assembleDebug
+        working-directory: src/sdk/android

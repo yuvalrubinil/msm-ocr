@@ -4,6 +4,14 @@ What changed in each version, for app developers. The format is [Keep a Changelo
 
 ## [Unreleased]
 
+### Added
+
+- `isSupported()`: does msm-ocr run on this phone? Where it doesn't, `scanMath()` and `readMath()` reject with `code` `"NOT_SUPPORTED"`. Kotlin: `MathOcr.isSupported()`.
+
+### Fixed
+
+- A 32-bit Android phone no longer crashes the app: msm-ocr isn't built for one, and now says so instead.
+
 ## [0.1.0-rc.1] - 2026-12-12
 
 The first pre-release, to try before 0.1.0. Android only; iOS is coming.

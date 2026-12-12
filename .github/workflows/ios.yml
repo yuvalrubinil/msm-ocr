@@ -1,20 +1,42 @@
-# Builds and tests the iOS SDK on GitHub's Macs, for when there's no Mac at hand.
+# The Swift SDK: first what Linux can test, then build and test it on GitHub's Macs.
+# Mac minutes are scarce in a private repo: the Mac starts only if Linux passed, and only when something iOS changed.
 name: iOS
 on:
-  workflow_dispatch:
   push:
-    paths: [src/sdk/ios/**, src/sdk/shared/**, src/sdk/react-native/**, src/vision_pipeline/**, assets/model/**, msm-ocr.podspec, .github/workflows/ios.yml]
+    paths:
+      - src/sdk/ios/**
+      - src/sdk/shared/**
+      - src/vision_pipeline/**
+      - assets/model/**
+      - .github/workflows/ios.yml
+      - .github/actions/ios-core/**
+      - "!**/*.md"
+  workflow_dispatch:
+  workflow_call: # by release.yml, which takes the xcframework from here
 permissions:
   contents: read
+# A newer push makes an older run useless. In a release (github.workflow is then "Release"), nothing is cancelled.
+concurrency:
+  group: ios-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.workflow == 'iOS' }}
 jobs:
-  swift:
+  linux:
+    runs-on: ubuntu-latest # has Swift
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Test Core.swift and the C++ for iOS
+        run: src/sdk/ios/Tests/run.sh
+  mac:
+    needs: linux
     runs-on: macos-latest
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-      - run: src/sdk/ios/build-core.sh
+      - uses: ./.github/actions/ios-core
       - uses: actions/upload-artifact@v4
-        with: { name: MathOcrCore, path: src/sdk/ios/MathOcrCore.xcframework }
+        with: { name: MathOcrCore, path: src/sdk/ios/MathOcrCore.xcframework, if-no-files-found: error }
       - name: Build for iPhone
         run: xcodebuild -project src/sdk/ios/Example/MathOcrExample.xcodeproj -scheme MathOcrExample -destination generic/platform=iOS CODE_SIGNING_ALLOWED=NO build -quiet
       - name: Test in the simulator
@@ -25,20 +47,4 @@ jobs:
         run: xcrun xcresulttool export attachments --path result.xcresult --output-path screenshots
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: screenshots, path: screenshots }
-  react-native:
-    needs: swift
-    runs-on: macos-latest
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22 }
-      - uses: actions/download-artifact@v4
-        with: { name: MathOcrCore, path: src/sdk/ios/MathOcrCore.xcframework }
-      - run: npm ci
-        working-directory: src/sdk/react-native/example
-      - run: pod install
-        working-directory: src/sdk/react-native/example/ios
-      - run: xcodebuild -workspace MathOcrExample.xcworkspace -scheme MathOcrExample -configuration Release -destination "generic/platform=iOS Simulator" CODE_SIGNING_ALLOWED=NO build -quiet
-        working-directory: src/sdk/react-native/example/ios
+        with: { name: ios-screenshots, path: screenshots, if-no-files-found: ignore }

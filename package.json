@@ -19,6 +19,7 @@
     "camera",
     "scanner",
     "android",
+    "ios",
     "latex",
     "education",
     "worksheet",
@@ -31,7 +32,11 @@
     "src/sdk/react-native/ts",
     "src/sdk/react-native/android/build.gradle",
     "src/sdk/react-native/android/src",
-    "src/sdk/react-native/android/maven"
+    "src/sdk/react-native/android/maven",
+    "msm-ocr.podspec",
+    "src/sdk/react-native/ios",
+    "src/sdk/ios/Sources/MathOcr",
+    "src/sdk/ios/MathOcrCore.xcframework"
   ],
   "scripts": {
     "android": "cd src/sdk/android && ./gradlew :scanner:publishReleasePublicationToNpmRepository",

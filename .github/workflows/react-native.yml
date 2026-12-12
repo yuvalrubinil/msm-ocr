@@ -1,0 +1,93 @@
+# The React Native layer, as an app gets it from npm: first what Linux can check, then the example app on Android
+# (Linux) and on iOS (a Mac). The iOS job starts only if Linux passed, and not for pull requests: Mac minutes are scarce.
+name: React Native
+on:
+  push:
+    paths: &paths
+      - src/sdk/react-native/**
+      - src/sdk/android/scanner/**
+      - src/sdk/ios/Sources/**
+      - msm-ocr.podspec
+      - react-native.config.js
+      - .github/workflows/react-native.yml
+      - .github/actions/**
+      - "!**/*.md"
+  pull_request:
+    paths: *paths
+  workflow_dispatch:
+  workflow_call: # by release.yml
+permissions:
+  contents: read
+# A newer push makes an older run useless. In a release (github.workflow is then "Release"), nothing is cancelled.
+concurrency:
+  group: react-native-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.workflow == 'React Native' }}
+jobs:
+  js:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Test the LaTeX
+        run: node --test src/sdk/react-native/tests/latex.test.ts
+      - run: npm ci
+        working-directory: src/sdk/react-native/example
+      - name: Check the types
+        run: npx tsc --noEmit
+        working-directory: src/sdk/react-native/example
+      - name: Does the iOS bridge match the spec?
+        run: src/sdk/react-native/tests/ios-bridge.sh
+
+  android:
+    needs: js
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: ./.github/actions/android-setup
+      - name: Build the Kotlin SDK
+        run: npm run android
+      - run: npm ci
+        working-directory: src/sdk/react-native/example
+      - name: Build the example app
+        run: ./gradlew :app:assembleDebug
+        working-directory: src/sdk/react-native/example/android
+
+  ios:
+    needs: js
+    if: github.event_name != 'pull_request'
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: ./.github/actions/ios-core
+      # msm-ocr as an app gets it from npm, not this repo: so a file missing from package.json's "files" fails here.
+      - name: Pack msm-ocr
+        run: npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP"
+      - run: npm ci && npm install --no-save "$RUNNER_TEMP"/msm-ocr-*.tgz
+        working-directory: src/sdk/react-native/example
+      - run: pod install
+        working-directory: src/sdk/react-native/example/ios
+      - run: xcodebuild -workspace MathOcrExample.xcworkspace -scheme MathOcrExample -configuration Release -destination "generic/platform=iOS Simulator" -derivedDataPath build CODE_SIGNING_ALLOWED=NO build -quiet
+        working-directory: src/sdk/react-native/example/ios
+      # The simulator has no camera, so this only shows that the app, with msm-ocr in it, starts and keeps running.
+      - name: Start it in the simulator
+        working-directory: src/sdk/react-native/example/ios
+        run: |
+          phone=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')
+          xcrun simctl boot "$phone"
+          xcrun simctl bootstatus "$phone"
+          xcrun simctl install "$phone" build/Build/Products/Release-iphonesimulator/MathOcrExample.app
+          pid=$(xcrun simctl launch "$phone" org.reactjs.native.example.MathOcrExample | awk '{print $NF}')
+          sleep 15
+          mkdir -p "$RUNNER_TEMP/rn" && xcrun simctl io "$phone" screenshot "$RUNNER_TEMP/rn/started.png"
+          kill -0 "$pid" || { echo "::error::The app quit or crashed"; xcrun simctl spawn "$phone" log show --last 1m --predicate 'process == "MathOcrExample"' | tail -50; exit 1; }
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: react-native-screenshot, path: "${{ runner.temp }}/rn", if-no-files-found: ignore }

@@ -1,0 +1,15 @@
+# MathOcrCore.xcframework, the C++ for iOS, in src/sdk/ios. Built on a Mac only when the C++ changed:
+# otherwise it comes from GitHub's cache, which saves Mac minutes.
+name: iOS core
+description: Restores MathOcrCore.xcframework from the cache, or builds it
+runs:
+  using: composite
+  steps:
+    - id: cache
+      uses: actions/cache@v4
+      with:
+        path: src/sdk/ios/MathOcrCore.xcframework
+        key: ios-core-${{ hashFiles('src/vision_pipeline/**', 'src/sdk/shared/**', 'src/sdk/ios/Core/**', 'src/sdk/ios/build-core.sh', 'assets/model/**') }}
+    - if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: src/sdk/ios/build-core.sh

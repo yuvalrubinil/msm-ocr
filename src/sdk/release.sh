@@ -1,17 +1,33 @@
 #!/bin/sh
-# Makes the files to send to developers, in build/release:
-#   npm run release 0.2.0
+# Gets a version ready to publish:  npm run release 0.2.0
+# Sets the version, turns CHANGELOG.md's [Unreleased] into it with the benchmark table, and keeps the benchmark's results.
+# It doesn't commit or push: you do, and CI publishes it when it's on main.
 set -e
 cd "$(dirname "$0")/../.."
-echo "$1" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "Which version? Now it's $(node -p 'require("./package.json").version'). For example: npm run release 0.2.0"; exit 1; }
-export ANDROID_HOME="${ANDROID_HOME:-$HOME/Android/Sdk}"
-[ -d "$HOME/.local/jdk-21" ] && export JAVA_HOME="${JAVA_HOME:-$HOME/.local/jdk-21}"
+v="$1"
+echo "$v" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$' || { echo "Which version? Now it's $(node -p 'require("./package.json").version'). For example: npm run release 0.2.0"; exit 1; }
+grep -q "^## \[$v\]" CHANGELOG.md && { echo "CHANGELOG.md already has $v"; exit 1; }
+awk '/^## \[Unreleased\]/{f=1;next} /^## \[|^\[Unreleased\]:/{f=0} f' CHANGELOG.md | grep -q '[^[:space:]]' \
+  || { echo "Write the release notes first: in CHANGELOG.md, under ## [Unreleased]"; exit 1; }
 
-npm pkg set "version=$1"
-rm -rf src/sdk/react-native/android/maven   # or the old version would be sent too
-mkdir -p build/release
-npm pack --silent --pack-destination build/release >/dev/null   # builds the Kotlin SDK first
-rm -f "build/release/msm-ocr-kotlin-$1.zip"
-(cd src/sdk/react-native/android && zip -qr "../../../../build/release/msm-ocr-kotlin-$1.zip" maven)
-echo "Made:"
-ls build/release/*"$1"*
+echo "Building and running the benchmark..."
+uvx cmake --build build -j 4 >/dev/null
+table=$(python3 src/vision_pipeline/tools/benchmark.py --markdown)   # compared with the last release
+python3 src/vision_pipeline/tools/benchmark.py --release "$v" >/dev/null
+
+npm pkg set "version=$v"
+V="$v" TABLE="$table" python3 - <<'PY'
+import datetime, os, re
+from pathlib import Path
+v, table = os.environ["V"], os.environ["TABLE"]
+p = Path("CHANGELOG.md"); s = p.read_text()
+start = s.index("## [Unreleased]") + len("## [Unreleased]")
+end = min(i for i in (s.find("\n## [", start), s.find("\n[Unreleased]:", start), len(s)) if i != -1)
+notes = s[start:end].strip()
+section = f"\n\n## [{v}] - {datetime.date.today()}\n\n{notes}\n\n### Benchmark\n\n87 exercises on 15 real photos ([how it's scored](docs/benchmark.md)), compared with the last release:\n\n{table}\n"
+s = s[:start] + section + s[end:]
+repo = "https://github.com/yuvalrubinil/msm-ocr"
+s = re.sub(r"^\[Unreleased\]: .*$", f"[Unreleased]: {repo}/compare/v{v}...HEAD\n[{v}]: {repo}/releases/tag/v{v}", s, count=1, flags=re.M)
+p.write_text(s)
+PY
+echo "Ready: $v. Read CHANGELOG.md, then commit and push to main; CI publishes it."

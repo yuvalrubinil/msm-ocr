@@ -35,9 +35,17 @@ object MathOcr {
         })
     }
 
+    /**
+     * Does msm-ocr run on this phone? Not on a 32-bit one. Where it doesn't, the scanner gives nothing,
+     * and [read] throws [UnsupportedOperationException].
+     */
+    @JvmStatic
+    fun isSupported(): Boolean = Native.loaded
+
     /** The same as JSON: `{"width", "height", "exercises": [{"latex", "box": [x, y, width, height], "confidence"}]}` */
     @Throws(PhotoUnreadable::class)
     fun readJson(context: Context, uri: String): String {
+        if (!isSupported()) throw UnsupportedOperationException("msm-ocr doesn't run on this phone")
         val app = context.applicationContext
         try {
             return Native.worker.submit<String> {

@@ -7,8 +7,16 @@ import java.util.concurrent.Executors
 
 /** The C++; see jni.cpp. */
 internal object Native {
-    init {
+    /**
+     * False where the C++ can't load, such as on a 32-bit phone: it's built for 64-bit only.
+     * Then nothing else here may be used, or the app crashes.
+     */
+    val loaded: Boolean = try {
         System.loadLibrary("mathocr_jni")
+        true
+    } catch (e: Throwable) { // UnsatisfiedLinkError, SecurityException
+        android.util.Log.w("MathOcr", "Can't load the C++: msm-ocr doesn't run on this phone", e)
+        false
     }
 
     /**

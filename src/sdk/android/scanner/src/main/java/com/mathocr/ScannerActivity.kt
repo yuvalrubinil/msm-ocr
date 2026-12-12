@@ -10,6 +10,7 @@ import androidx.core.view.WindowCompat
 internal class ScannerActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (!MathOcr.isSupported()) return finish() // as if the user went back, rather than crash
         enableEdgeToEdge()
         val bars = WindowCompat.getInsetsController(window, window.decorView)
         val labels = intent.getBundleExtra(ScanMath.LABELS)

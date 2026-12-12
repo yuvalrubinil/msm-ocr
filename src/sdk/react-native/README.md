@@ -27,6 +27,7 @@ It opens a whole screen. It shows the camera and, in a box, the exercise in the 
 - **Other words or languages:** `scanMath({ labels: { confirm: 'Done' } })`. The names are in [types.ts](ts/types.ts).
 - **Drawing an exercise:** `<Latex latex size color style />`. It only knows the LaTeX that this SDK writes.
 - **A photo instead of the camera:** `readMath(uri)`
+- **Does it run here?** `isSupported()`. Not on 32-bit Android phones: there `scanMath()` and `readMath()` reject with `code` `"NOT_SUPPORTED"`, rather than crash.
 
 It follows the phone's light or dark mode.
 

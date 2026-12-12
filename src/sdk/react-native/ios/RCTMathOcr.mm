@@ -19,6 +19,11 @@
     return @"MathOcr";
 }
 
+// Every iPhone that runs iOS 15 is 64-bit, and the xcframework is in the app.
+- (NSNumber *)isSupported {
+    return @YES;
+}
+
 - (void)scanMath:(NSDictionary *)labels resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject {
     dispatch_async(dispatch_get_main_queue(), ^{
         UIViewController *controller = RCTPresentedViewController();
