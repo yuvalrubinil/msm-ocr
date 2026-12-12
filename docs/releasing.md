@@ -32,7 +32,7 @@ On the Actions tab, the Release workflow runs every check on every platform (ben
 
 ## The checks
 
-Each runs by itself when its files change, and all of them before a release:
+Each runs by itself when its files change, and all of them before a release. The Mac jobs (iOS) run only on `main`: on another branch, such as `dev`, start them on the Actions tab with **Run workflow**.
 
 - `benchmark.yml`: the pipeline's tests, and the benchmark table compared with the last release
 - `android.yml`: builds the Kotlin SDK and its example

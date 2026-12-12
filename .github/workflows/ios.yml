@@ -1,5 +1,6 @@
 # The Swift SDK: first what Linux can test, then build and test it on GitHub's Macs.
-# Mac minutes are scarce in a private repo: the Mac starts only if Linux passed, and only when something iOS changed.
+# Mac minutes are scarce in a private repo: the Mac starts only if Linux passed, when something iOS changed, and only
+# on main (also in a release), or when started by hand on the Actions tab (Run workflow), such as on dev.
 name: iOS
 on:
   push:
@@ -30,6 +31,7 @@ jobs:
         run: src/sdk/ios/Tests/run.sh
   mac:
     needs: linux
+    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
     runs-on: macos-latest
     timeout-minutes: 45
     steps:

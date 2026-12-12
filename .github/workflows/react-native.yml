@@ -1,5 +1,6 @@
 # The React Native layer, as an app gets it from npm: first what Linux can check, then the example app on Android
-# (Linux) and on iOS (a Mac). The iOS job starts only if Linux passed, and not for pull requests: Mac minutes are scarce.
+# (Linux) and on iOS (a Mac). Mac minutes are scarce: the iOS job starts only if Linux passed, and only on main
+# (also in a release), or when started by hand on the Actions tab (Run workflow), such as on dev.
 name: React Native
 on:
   push:
@@ -59,7 +60,7 @@ jobs:
 
   ios:
     needs: js
-    if: github.event_name != 'pull_request'
+    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
     runs-on: macos-latest
     timeout-minutes: 60
     steps:
