@@ -16,8 +16,10 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[4]
 DATA = ROOT / "assets/dataset"
 FINDER = ROOT / "build/find_symbols"
-CLASSES = [*"0123456789", "+", "×", "/", "?", "reject"]
+CLASSES = [*"0123456789", "+", "×", "/", "?", "(", ")", "reject"]  # "reject" stays last
 SOURCES = ["emnistdigits", "HASY", "synthetic_font", "synthetic_stroke", "reject"]
+# Drawn symbols that the CNN learns as another class: a box for a missing number is a blank, like "?".
+SAME = {"□": "?"}
 
 
 def overlap(a, b, pad=2):
@@ -33,16 +35,25 @@ def label_boxes(boxes, symbols):
     """For each box the CNN would see: (class, source), or None to leave it out."""
     if not symbols:
         return [("reject", "reject")] * len(boxes)
+    drawn = [s["char"] for s in symbols]
+    symbols = [s | {"char": SAME.get(s["char"], s["char"])} for s in symbols]
     iou = overlap(boxes, [s["box"] for s in symbols])
     true = np.array([s["box"] for s in symbols], float)
+    a = np.array(boxes, float).reshape(-1, 4)
+    # How much of each box lies inside each true symbol.
+    lo = np.maximum(a[:, None, :2], true[None, :, :2])
+    hi = np.minimum(a[:, None, :2] + a[:, None, 2:], true[None, :, :2] + true[None, :, 2:])
+    within = np.clip(hi - lo, 0, None).prod(2) / np.maximum(a[:, 2:].prod(1)[:, None], 1)
     centers = true[:, :2] + true[:, 2:] / 2
     solid = np.array([s["char"] in CLASSES for s in symbols])
     out = []
-    for (x, y, w, h), row in zip(boxes, iou):
+    for (x, y, w, h), row, part in zip(boxes, iou, within):
         inside = (centers[:, 0] > x) & (centers[:, 0] < x + w) & (centers[:, 1] > y) & (centers[:, 1] < y + h)
         best = symbols[row.argmax()]
         if best["char"] == "|":
             out.append(None)  # the bar of a long division looks just like a 1
+        elif row.max() < .6 and part.max() > .6 and drawn[part.argmax()] == "□":
+            out.append(None)  # a side of a box, cut loose: it looks just like a 1
         elif (inside & solid).sum() > 1 and row.max() < .85:
             out.append(("reject", "reject"))  # several symbols joined together
         elif row.max() >= .6 and not best["cut"]:

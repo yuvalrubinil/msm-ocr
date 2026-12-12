@@ -1,6 +1,5 @@
 /assets/dataset/
 /assets/models/
-/assets/eval/
 .venv/
 __pycache__/
 build/
@@ -14,3 +13,5 @@ local.properties
 /src/sdk/react-native/example/ios/Podfile.lock
 xcuserdata/
 .swiftpm/
+.vscode/
+**/.settings/

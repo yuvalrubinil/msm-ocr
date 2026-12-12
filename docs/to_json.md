@@ -10,7 +10,7 @@ It looks for these, in this order. A symbol that was used isn't used again.
 
 1. **Long division:** a line whose right end meets a vertical bar.
 2. **Vertical:** a line with two rows of numbers and a `+ − × ÷` above it. What's under the line is the answer.
-3. **Horizontal:** symbols in a row that make an exercise, such as `17 + 4 = 21` or `? = 23 × 4`. A short line with a number above or below is a fraction.
+3. **Horizontal:** symbols in a row that make an exercise, such as `17 + 4 = 21`, `? = 23 × 4` or `2 × (4 + 9) =`. A short line with a number above or below is a fraction. A `?`, a box or a line next to `=` or an operator is a blank. A bracket without a partner, right against a digit, is a 1.
 
 Whatever is left is dropped: words, page numbers, labels such as `3.`
 
@@ -33,6 +33,7 @@ LaTeX is a standard way to write math as text:
 | On the page | `latex` |
 |---|---|
 | 6 × ? = 42 | `6 \times \square = 42` |
+| 2 × (4 + 9) = | `2 \times ( 4 + 9 ) =` |
 | 12/36 = ?/3, as fractions | `\frac{12}{36} = \frac{\square}{3}` |
 | 23 + 45, one above the other | `\begin{array}{r} 23 \\ + 45 \\ \hline \end{array}` |
 

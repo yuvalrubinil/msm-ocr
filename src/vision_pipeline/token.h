@@ -4,7 +4,7 @@ namespace mathocr {
 
 // A recognized symbol, as grouping sees it.
 struct Token {
-    // '0'-'9' + * / = ?   '-' any bar   '.' dot   ',' comma   '#' rejected by the CNN
+    // '0'-'9' + * / = ? ( )   '-' any bar   '.' dot   ',' comma   '#' rejected by the CNN
     char ch;
     double x, y, w, h;
     float confidence = 1;

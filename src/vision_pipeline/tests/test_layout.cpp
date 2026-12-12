@@ -24,6 +24,7 @@ struct Page {
                 case '.': k.ch = '.', k.y = y + 35, k.h = 5, k.w = 5; break;
                 case 'x': k.ch = '.', k.y = y + 18, k.h = 5, k.w = 5; break;
                 case ':': k.ch = '/', k.y = y + 10, k.h = 20, k.w = 5, k.sure = true; break;
+                case '(': case ')': k.y = y - 5, k.h = 50, k.w = 14; break;
                 default: k.y = y, k.h = 40;
             }
             tokens.push_back(k);
@@ -52,7 +53,7 @@ struct Page {
 
 static void check(const char* name, const std::vector<std::string>& want, const Page& page) {
     std::vector<std::string> got;
-    for (auto& e : mathocr::group(page.tokens)) got.push_back(e.text);
+    for (auto& e : mathocr::group(page.tokens)) got.push_back(e.guessed ? "guess " + e.text : e.text);
     if (got == want) return;
     failures++;
     printf("FAILED: %s\n", name);
@@ -70,6 +71,28 @@ int main() {
     check("question mark", {"12-3=_"}, Page().put("12-3=?", 100, 100));
     check("empty line", {"12+3=_"}, Page().put("12+3=", 100, 100).line(290, 138, 120));
     check("answer on the left", {"_=23*4"}, Page().put("?=23x4", 100, 100));
+    check("missing number", {"6*_=42"}, Page().put("6*?=42", 100, 100));
+    check("missing first number", {"_+5=12"}, Page().put("?+5=12", 100, 100));
+    check("missing number in a chain", {"2+_+4=9"}, Page().put("2+?+4=9", 100, 100));
+    check("missing number, divide", {"84/_=21"}, Page().put("84:?=21", 100, 100));
+    check("missing number as a line", {"6*_=42"}, Page().put("6*", 100, 100).line(178, 138, 90).put("=42", 290, 100));
+    check("missing first number as a line", {"_+5=12"}, Page().line(100, 138, 90).put("+5=12", 210, 100));
+    check("missing number needs the =", {}, Page().put("6*?", 100, 100));
+    check("a minus without = is a guess", {"guess 4*3-10"}, Page().put("4*3-10", 100, 100));
+    check("so is a divide", {"guess 84/4"}, Page().put("84:4", 100, 100));
+    check("plus and times without = are sure", {"13+7*8"}, Page().put("13+7*8", 100, 100));
+    check("brackets hide their minus", {"(13+7)*(8-5)", "4*(3-10)"}, Page().put("(13+7)*(8-5)", 100, 100).put("4*(3-10)", 100, 300));
+    check("only missing numbers", {}, Page().put("?+?=", 100, 100));
+    check("two exercises, the second missing a number", {"12-3=_", "_+5=12"}, Page().put("12-3=?", 100, 100).put("?+5=12", 400, 100));
+    check("brackets last", {"2*(4+9)=13"}, Page().put("2*(4+9)=13", 100, 100));
+    check("brackets first", {"(8-2)*5="}, Page().put("(8-2)*5=", 100, 100));
+    check("brackets, no answer yet", {"(14-10)*5=_"}, Page().put("(14-10)*5=?", 100, 100));
+    check("brackets in a chain", {"3+(4-1)*2=9"}, Page().put("3+(4-1)*2=9", 100, 100));
+    check("brackets in brackets", {"((2+3)*4)/2=10"}, Page().put("((2+3)*4):2=10", 100, 100));
+    check("a missing number in brackets", {"(_+3)*2=10"}, Page().put("(?+3)*2=10", 100, 100));
+    check("answer on the left, with brackets", {"_=2*(4+9)"}, Page().put("?=2*(4+9)", 100, 100));
+    check("a lone ( is a 1", {"14+5=19"}, Page().put("(4+5=19", 100, 100));
+    check("a lone ) is a 1", {"4+7=11"}, Page().put("4+7=1)", 100, 100));
     check("divide", {"8/2=4"}, Page().put("8:2=4", 100, 100));
     check("chain", {"1+2+3=6"}, Page().put("1+2+3=6", 100, 100));
     check("label on the left", {"4+5=9"}, Page().put("3. 4+5=9", 100, 100));
@@ -77,6 +100,11 @@ int main() {
     check("two in a row", {"1+2=3", "4+5=9"}, Page().put("1+2=3", 100, 100).put("4+5=9", 500, 100));
     check("vertical", {"23+45="}, vertical());
     check("vertical with answer", {"23+45=68"}, vertical().put("68", 200, 230));
+    check("a calculation over a number", {"((16+4)*18)/6"}, Page().put("(16+4)*18", 100, 100).line(95, 150, 310).put("6", 240, 160));
+    check("calculations on both sides, with an answer", {"(25-5*3)/(41-9*4)=2"}, Page().put("25-5*3", 100, 100).line(95, 150, 210).put("41-9*4", 100, 160).put("=2", 330, 132));
+    check("a number over a number is the usual fraction", {"3/4+1/4=1"}, Page().put("3", 100, 100).line(95, 150, 34).put("4", 100, 160).put("+", 150, 132).put("1", 190, 100).line(185, 150, 34).put("4", 190, 160).put("=1", 240, 132));
+    check("vertical, brackets", {"23+(45)=68"}, Page().put("23", 200, 100).put("+", 130, 160).put("(", 170, 160).put("45", 200, 160).put(")", 270, 160).line(120, 210, 170).put("68", 200, 230));
+    check("vertical, one bracket is left out", {"23+45=68"}, Page().put("23", 200, 100).put("+", 130, 160).put("(", 170, 160).put("45", 200, 160).line(120, 210, 170).put("68", 200, 230));
     check("vertical, tilted", {"23+45=68"}, vertical().put("68", 200, 230).tilt(8));
     check("three numbers", {"11+23+45="}, vertical().put("11", 200, 40));
     check("empty answer above another exercise", {"23+45=", "6+7=13"}, vertical().put("6+7=13", 150, 250));
@@ -162,6 +190,11 @@ int main() {
     if (json.find("{\"latex\": \"\\\\begin{array}{r} 23 \\\\\\\\ + 45 \\\\\\\\ \\\\hline \\\\end{array}\", \"box\": [140, 100, 130, 114], \"confidence\": 1.00}") == std::string::npos) {
         failures++;
         printf("FAILED: json\n%s\n", json.c_str());
+    }
+    std::string guesses = mathocr::toJson(mathocr::group(Page().put("4*3-10", 100, 100).put("12+3=15", 100, 300).tokens));
+    if (guesses.find("3 - 10") != std::string::npos || guesses.find("12 + 3 = 15") == std::string::npos) {
+        failures++;
+        printf("FAILED: json leaves guesses out\n%s\n", guesses.c_str());
     }
     printf(failures ? "%d failed\n" : "all passed\n", failures);
     return failures != 0;

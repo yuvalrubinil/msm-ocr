@@ -116,7 +116,7 @@ private struct FieldView: View {
                     .font(.system(size: em).monospacedDigit())
                     .foregroundColor(ink)
                     .lineLimit(1)
-                    .padding(.horizontal, number ? 0 : em * 0.28)
+                    .padding(.horizontal, number ? 0 : text == "(" || text == ")" ? em * 0.06 : em * 0.28)
                     .frame(height: em * 1.3)
             case .fraction(let top, let bottom):
                 VStack(spacing: 0) {

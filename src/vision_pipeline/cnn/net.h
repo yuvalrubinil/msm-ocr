@@ -8,8 +8,8 @@
 namespace mathocr {
 
 // In the order the CNN was trained with; see cnn/training/model.py.
-const char kClasses[] = "0123456789+*/?#";
-const int kClassCount = 15;
+const char kClasses[] = "0123456789+*/?()#";  // "#" is reject, and stays last
+const int kClassCount = 17;
 
 // Names one glyph.
 class SymbolNet {

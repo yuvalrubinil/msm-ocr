@@ -53,6 +53,7 @@ import org.json.JSONObject
 internal sealed interface Symbol {
     data class Sign(val text: String) : Symbol {
         val isNumber = text[0].isDigit() || text == "."
+        val isBracket = text == "(" || text == ")"
     }
     data object Blank : Symbol
     data class Fraction(val top: List<Symbol>, val bottom: List<Symbol>) : Symbol
@@ -156,7 +157,7 @@ private fun Sign(symbol: Symbol.Sign, em: Dp, color: Color) {
     val size = with(LocalDensity.current) { em.toSp() } // the same on every phone, whatever its font size
     BasicText(
         symbol.text,
-        Modifier.padding(horizontal = if (symbol.isNumber) 0.dp else em * .28f),
+        Modifier.padding(horizontal = if (symbol.isNumber) 0.dp else if (symbol.isBracket) em * .06f else em * .28f),
         TextStyle(color, size, lineHeight = size * 1.3f, fontFeatureSettings = "tnum", platformStyle = PlatformTextStyle(includeFontPadding = false)),
         softWrap = false,
     )

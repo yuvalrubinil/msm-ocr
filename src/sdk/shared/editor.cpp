@@ -8,11 +8,12 @@ namespace mathocr {
 namespace {
 
 const std::pair<const char*, const char*> kSigns[] = {{"\\times", "×"}, {"\\div", "÷"}, {"-", "−"}};  // in LaTeX, on the screen
-const char* kKeys[] = {"0", "1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "+", "−", "×", "÷", "=", "blank", "fraction", "delete", "left", "right"};
+const char* kKeys[] = {"0", "1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "+", "−", "×", "÷", "=", "(", ")", "blank", "fraction", "delete", "left", "right"};
 const double kLine = 1.3;  // line height
 
 bool isNumber(char c) { return (c >= '0' && c <= '9') || c == '.'; }
 bool isNumber(const Item& i) { return i.type == Item::Sign && isNumber(i.text[0]); }
+bool isBracket(const Item& i) { return i.type == Item::Sign && (i.text == "(" || i.text == ")"); }
 
 std::vector<std::string> tokens(const std::string& s) {
     std::vector<std::string> out;
@@ -86,7 +87,7 @@ std::string line(const std::vector<Item>& items) {
 
 double width(const std::vector<Item>& items) {
     double w = .2;
-    for (const Item& i : items) w += i.type == Item::Blank ? 1 : i.type == Item::Fraction ? std::max({.8, width(i.top), width(i.bottom)}) + .6 : isNumber(i) ? .62 : 1.2;
+    for (const Item& i : items) w += i.type == Item::Blank ? 1 : i.type == Item::Fraction ? std::max({.8, width(i.top), width(i.bottom)}) + .6 : isNumber(i) ? .62 : isBracket(i) ? .5 : 1.2;
     return w;
 }
 
@@ -192,12 +193,12 @@ std::vector<Item>& Editor::field() {
     return caret.fraction < 0 ? row : caret.bottom ? row[caret.fraction].bottom : row[caret.fraction].top;
 }
 
-// Fractions hold only numbers, and a vertical exercise has no fractions or "=".
+// Fractions hold only numbers (no signs or brackets), and a vertical exercise has no fractions or "=".
 bool Editor::canPress(const std::string& key) const {
     if (std::find(std::begin(kKeys), std::end(kKeys), key) == std::end(kKeys)) return false;
     bool inFraction = caret.fraction >= 0;
     if (key == "fraction" || key == "=") return !sum.vertical && !inFraction;
-    return !(inFraction && (key == "+" || key == "−" || key == "×" || key == "÷"));
+    return !(inFraction && (key == "+" || key == "−" || key == "×" || key == "÷" || key == "(" || key == ")"));
 }
 
 void Editor::press(const std::string& key) {

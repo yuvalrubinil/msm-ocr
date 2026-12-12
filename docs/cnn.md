@@ -4,11 +4,11 @@
 
 ## The network
 
-It picks one of 15 answers: `0`–`9`, `+`, `×`, `/`, `?`, or **reject** (not a symbol: a smudge, or two digits stuck together).
+It picks one of 17 answers: `0`–`9`, `+`, `×`, `/`, `?` (also a box □, both mean a missing number), `(`, `)`, or **reject** (not a symbol: a smudge, or two digits stuck together).
 
 It's tiny, so it's fast on any phone: about 76,000 numbers in a 150 KB file, `assets/model/`. It was trained with PyTorch, and runs on the phone with ncnn.
 
-On test symbols it never saw, it's right **97.3%** of the time. Those are from generated pages, so real photos can differ.
+On test symbols it never saw, it's right **97.2%** of the time. Those are from generated pages, so real photos can differ.
 
 ## Repair (`repair.cpp`)
 
@@ -21,15 +21,14 @@ It keeps the change only if the network is clearly surer after it.
 
 ## Training
 
-The network learns from fake worksheet photos, where we know the right answers.
+The network learns from fake worksheet photos, where we know the right answers. What's in them, and where it comes from: [the dataset](dataset.md).
 
 | Step | Script (in `src/vision_pipeline/cnn/`) | What it does |
 |---|---|---|
-| 1 | `dataset/EMNIST.sh`, `HASYv2.sh`, `fonts.sh` | Download handwritten digits, signs and fonts |
-| 2 | `dataset/generate_dataset.py` | Make the pages, then cut out the symbols with the phone's own C++ code |
-| 3 | `training/train.py` | Train |
-| 4 | `training/evaluate.py` | Score it |
-| 5 | `training/export.py` | Replace the model in `assets/model/` |
+| 1 | `dataset/generate_dataset.py` | Download the sources (only the first time), make the pages, then cut out the symbols with the phone's own C++ code |
+| 2 | `training/train.py` | Train |
+| 3 | `training/evaluate.py` | Score it |
+| 4 | `training/export.py` | Replace the model in `assets/model/`. If the classes changed, update `kClasses` in `cnn/net.h` to match |
 
 The commands are in the [main README](../README.md#development). After changing the C++ in `cv/`, run `dataset/make_crops.py` and train again: the network should learn from what the phone really sees.
 

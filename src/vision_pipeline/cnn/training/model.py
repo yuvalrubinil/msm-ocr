@@ -2,7 +2,7 @@
 import torch
 from torch import nn
 
-CLASSES = [*"0123456789", "+", "×", "/", "?", "reject"]
+CLASSES = [*"0123456789", "+", "×", "/", "?", "(", ")", "reject"]  # "reject" stays last
 
 
 def block(i, o):
@@ -11,7 +11,7 @@ def block(i, o):
 
 
 class SymbolNet(nn.Module):
-    """Input: N x 1 x 32 x 32, 0 = paper, 1 = ink. Output: N x 15 scores."""
+    """Input: N x 1 x 32 x 32, 0 = paper, 1 = ink. Output: N x len(CLASSES) scores."""
 
     def __init__(self, width=16):
         super().__init__()

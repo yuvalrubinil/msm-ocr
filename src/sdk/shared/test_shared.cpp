@@ -53,6 +53,45 @@ static void focus() {
     for (int i = 0; i < 4; i++) look({middle});
     same("back to the middle", look({middle}), "m");
     same("the tap is forgotten", f.tapped() ? "yes" : "no", "no");
+
+    // Two exercises one above the other, close together.
+    Focus g;
+    auto see = [&](std::vector<Exercise> e) { return latexOf(g.look(e, 1000, 1000)); };
+    const Exercise top = at("t", 400, 400), under = at("u", 400, 455);
+    for (int i = 0; i < 3; i++) see({top, under});
+    same("the tap takes the one under the finger", latexOf(g.tap(.45, .43)), "t");
+    same("follows it", see({top, under}), "t");
+    same("not its neighbor when it's missed", see({under}), "t");
+    same("still not", see({under}), "t");
+    same("and it's back", see({top, under}), "t");
+
+    Focus h;
+    auto view = [&](std::vector<Exercise> e) { return latexOf(h.look(e, 1000, 1000)); };
+    for (int i = 0; i < 3; i++) view({top, under});
+    same("nothing read under the finger: wait", latexOf(h.tap(.45, .58)), ".");
+    same("it's read now", view({top, under, at("v", 400, 560)}), "v");
+
+    // Maybe an exercise ("4·3−10", no "="): only where the user taps.
+    Exercise maybe = at("g", 400, 300);
+    maybe.guessed = true;
+    Focus k;
+    auto scan = [&](std::vector<Exercise> e) { return latexOf(k.look(e, 1000, 1000)); };
+    for (int i = 0; i < 3; i++) scan({maybe, under});
+    same("not without a tap", scan({maybe, under}), "u");
+    same("a tap shows it", latexOf(k.tap(.45, .32)), "g");
+    same("and follows it", scan({maybe, under}), "g");
+
+    // Tap 1), then 3), then 5): each tap moves to the one under the finger.
+    Focus m;
+    std::vector<Exercise> sheet = {at("1", 400, 100), at("3", 400, 250), at("5", 400, 400)};
+    sheet[0].guessed = true;
+    for (int i = 0; i < 3; i++) m.look(sheet, 1000, 1000);
+    for (auto [y, want] : {std::pair{.12, "1"}, {.27, "3"}, {.42, "5"}, {.12, "1"}}) {
+        same("a tap moves it", latexOf(m.tap(.45, y)), want);
+        same("and it stays", latexOf(m.look(sheet, 1000, 1000)), want);
+    }
+    same("a tap between them waits", latexOf(m.tap(.45, .2)), ".");
+    same("for the tapped one only", latexOf(m.look(sheet, 1000, 1000)), ".");
 }
 
 static std::string type(const std::string& latex, const std::vector<std::string>& keys, int row = -1, int item = -1) {
@@ -86,7 +125,9 @@ static void editing() {
 
     same("fraction", type("1 +", {"fraction", "2"}), "1 + \\frac{2}{\\square}");
     same("its bottom", type("1 +", {"fraction", "2", "right", "1", "4"}), "1 + \\frac{2}{14}");
-    same("only numbers in it", type("1 +", {"fraction", "2", "+", "fraction", "="}), "1 + \\frac{2}{\\square}");
+    same("only numbers in it", type("1 +", {"fraction", "2", "+", "fraction", "=", "("}), "1 + \\frac{2}{\\square}");
+    same("brackets", type("2 \\times", {"(", "4", "+", "9", ")", "="}), "2 \\times ( 4 + 9 ) =");
+    same("brackets as read", type("2 \\times ( 4 + 9 ) =", {"delete", "delete", "delete"}), "2 \\times ( 4 +");
     same("after it", type("1 +", {"fraction", "2", "right", "4", "right", "="}), "1 + \\frac{2}{4} =");
     same("remove it from inside", type("1 +", {"fraction", "2", "delete", "delete"}), "1 +");
     same("the first press selects it", type("1 +", {"fraction", "2", "right", "4", "right", "delete"}), "1 + \\frac{2}{4}");

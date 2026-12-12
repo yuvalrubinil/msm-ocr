@@ -1,0 +1,214 @@
+[
+ {
+  "version": "before 0.1.0",
+  "date": "2026-12-12",
+  "commit": "1e2d5f9",
+  "model": "f5598e89",
+  "extra": 11,
+  "types": {
+   "all": {
+    "n": 87.0,
+    "right": 38.0,
+    "tap": 38.0,
+    "score": 48.940741767299876
+   },
+   "vertical": {
+    "n": 35.0,
+    "right": 27.0,
+    "tap": 27.0,
+    "score": 33.40806202873778
+   },
+   "printed": {
+    "n": 66.0,
+    "right": 22.0,
+    "tap": 22.0,
+    "score": 31.974075100633204
+   },
+   "brackets": {
+    "n": 35.0,
+    "right": 0.0,
+    "tap": 0.0,
+    "score": 6.996950917626668
+   },
+   "horizontal": {
+    "n": 52.0,
+    "right": 11.0,
+    "tap": 11.0,
+    "score": 15.532679738562091
+   },
+   "several operations": {
+    "n": 32.0,
+    "right": 0.0,
+    "tap": 0.0,
+    "score": 1.5555555555555556
+   },
+   "handwritten": {
+    "n": 21.0,
+    "right": 16.0,
+    "tap": 16.0,
+    "score": 16.96666666666667
+   },
+   "blank": {
+    "n": 17.0,
+    "right": 11.0,
+    "tap": 11.0,
+    "score": 13.42156862745098
+   },
+   "fraction": {
+    "n": 16.0,
+    "right": 6.0,
+    "tap": 6.0,
+    "score": 8.977124183006536
+   },
+   "no =": {
+    "n": 16.0,
+    "right": 0.0,
+    "tap": 0.0,
+    "score": 0.0
+   },
+   "calculation in a fraction": {
+    "n": 4.0,
+    "right": 0.0,
+    "tap": 0.0,
+    "score": 0.0
+   },
+   "square brackets": {
+    "n": 1.0,
+    "right": 0.0,
+    "tap": 0.0,
+    "score": 0.0
+   },
+   "power": {
+    "n": 5.0,
+    "right": 0.0,
+    "tap": 0.0,
+    "score": 0.0
+   },
+   "negative number": {
+    "n": 3.0,
+    "right": 0.0,
+    "tap": 0.0,
+    "score": 0.0
+   }
+  },
+  "exercises": {
+   "drawn-vertical-brackets.png": [
+    "partly",
+    "partly",
+    "partly",
+    "partly",
+    "partly",
+    "partly",
+    "missed",
+    "missed"
+   ],
+   "hand-1.jpeg": [
+    "right"
+   ],
+   "hand-2.jpeg": [
+    "right"
+   ],
+   "hand-3.jpeg": [
+    "right",
+    "partly"
+   ],
+   "hand-4.jpeg": [
+    "right",
+    "right"
+   ],
+   "hand-5.jpeg": [
+    "right",
+    "right",
+    "missed",
+    "right",
+    "right",
+    "missed"
+   ],
+   "hand-6.jpeg": [
+    "right",
+    "right"
+   ],
+   "hand-7.jpeg": [
+    "right",
+    "missed"
+   ],
+   "hand-8.jpeg": [
+    "right",
+    "right",
+    "right"
+   ],
+   "hand-9.jpeg": [
+    "right",
+    "missed"
+   ],
+   "print-brackets.jpg": [
+    "missed",
+    "missed",
+    "missed",
+    "missed",
+    "missed",
+    "missed",
+    "partly",
+    "missed",
+    "partly",
+    "missed",
+    "partly",
+    "missed",
+    "missed",
+    "missed",
+    "missed",
+    "missed"
+   ],
+   "print-equal-fractions.png": [
+    "partly",
+    "right",
+    "partly",
+    "partly",
+    "right",
+    "right",
+    "right",
+    "partly"
+   ],
+   "print-order-of-operations.jpg": [
+    "missed",
+    "missed",
+    "missed",
+    "missed",
+    "missed",
+    "missed",
+    "missed",
+    "missed",
+    "missed",
+    "missed",
+    "missed",
+    "missed",
+    "missed",
+    "missed",
+    "missed",
+    "missed"
+   ],
+   "print-vertical-grade5.jpeg": [
+    "right",
+    "right",
+    "right",
+    "right",
+    "right",
+    "right",
+    "right",
+    "right",
+    "right",
+    "right",
+    "right",
+    "right"
+   ],
+   "screen-vertical-addition.jpg": [
+    "right",
+    "right",
+    "right",
+    "right",
+    "right",
+    "right"
+   ]
+  }
+ }
+]

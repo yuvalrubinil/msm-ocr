@@ -28,7 +28,7 @@ def score(net, crops):
 @torch.no_grad()
 def photos(net, device, out):
     out.mkdir(parents=True, exist_ok=True)
-    paths = sorted(p for p in (ROOT / "assets/eval").rglob("*") if p.suffix.lower() in (".jpg", ".jpeg", ".png"))
+    paths = sorted(p for p in (ROOT / "assets/benchmark/photos").rglob("*") if p.suffix.lower() in (".jpg", ".jpeg", ".png"))
     for p in paths:
         with tempfile.NamedTemporaryFile() as f:
             run = subprocess.run([ROOT / "build/find_symbols", "--images", f.name, p], capture_output=True, text=True, check=True)

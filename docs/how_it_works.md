@@ -20,20 +20,24 @@ SDK: shows it, lets the user fix it, gives it to the app
 |---|---|---|
 | [cv](cv.md) | Cleans the photo and cuts it into symbols | `src/vision_pipeline/cv/` |
 | [cnn](cnn.md) | A small neural network names each symbol | `src/vision_pipeline/cnn/` |
+| [dataset](dataset.md) | What the cnn learns from: fake worksheet photos | `src/vision_pipeline/cnn/dataset/` |
 | [to_json](to_json.md) | Turns named symbols into exercises | `src/vision_pipeline/to_json/` |
 | [SDK](sdk.md) | The camera screen that other apps add | `src/sdk/` |
+| [benchmark](benchmark.md) | Real photos, to measure every change on | `assets/benchmark/` |
 
 `src/vision_pipeline/pipeline.cpp` runs the three steps in order.
 
 ## What it reads
 
-- Digits, `+ − × ÷`, `=`, decimals, fractions, and blanks (`?`, an empty line)
+- Digits, `+ − × ÷`, `=`, decimals, fractions and brackets
+- Blanks, for the answer or a missing number: `?`, a box `□`, or an empty line (`6 × ? = 42`)
+- Several operations in a row: `3 + (4 − 1) × 2 = 9`
 - Horizontal and vertical exercises, and long division (without the working under it)
 - Printed and handwritten
 
 It reads what is written, and doesn't check if the answer is right. The page must be the right way up.
 
-**Not yet:** parentheses, letters, word problems, mixed or nested fractions, and long multiplication with several steps.
+**Not yet:** mixed numbers, remainders, `<` `>`, powers, percent, letters, word problems, and long multiplication with several steps. What comes next, and why: the [roadmap](roadmap.md).
 
 ## Speed
 

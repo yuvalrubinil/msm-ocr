@@ -1,6 +1,7 @@
 // Read the exercises in photos.
-//   read_math [--details] [--model folder] [--out folder] photo.jpg ...
+//   read_math [--details] [--guesses] [--model folder] [--out folder] photo.jpg ...
 // Prints one JSON document per photo. With --out, also saves each as <photo>.json, and the photo with what was read drawn on it.
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <string>
@@ -11,12 +12,13 @@
 int main(int argc, char** argv) {
     std::string model = "assets/model", out;
     std::vector<std::string> photos;
-    bool details = false;
+    bool details = false, guesses = false;
     for (int i = 1; i < argc; i++) {
         std::string a = argv[i];
         if (a == "--model" && i + 1 < argc) model = argv[++i];
         else if (a == "--out" && i + 1 < argc) out = argv[++i];
         else if (a == "--details") details = true;
+        else if (a == "--guesses") guesses = true;
         else photos.push_back(a);
     }
     mathocr::Engine engine(model + "/symbols.param", model + "/symbols.bin");
@@ -34,9 +36,10 @@ int main(int argc, char** argv) {
         auto start = std::chrono::steady_clock::now();
         auto exercises = engine.read(rgb.data, rgb.cols, rgb.rows, int(rgb.step));
         double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
-        std::string json = mathocr::toJson(exercises, details);
+        std::string json = mathocr::toJson(exercises, details, guesses);
         printf("%s\n", json.c_str());
-        fprintf(stderr, "%s: %zu exercises, %.0f ms\n", path.c_str(), exercises.size(), ms);
+        size_t sure = std::count_if(exercises.begin(), exercises.end(), [](const mathocr::Exercise& e) { return !e.guessed; });
+        fprintf(stderr, "%s: %zu exercises, %.0f ms\n", path.c_str(), sure, ms);
         if (out.empty()) continue;
         std::string name = out + "/" + path.substr(path.find_last_of('/') + 1);
         if (FILE* f = fopen((name + ".json").c_str(), "w")) {

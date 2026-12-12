@@ -8,7 +8,7 @@ from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-TOKENS = {"·": ".", "×": "*", "÷": "/", ":": "/", "line": "-", "frac": "-", "blank": "-", ")": "#", "|": "1"}
+TOKENS = {"·": ".", "×": "*", "÷": "/", ":": "/", "line": "-", "frac": "-", "blank": "-", "□": "?", "|": "1"}
 
 
 def overlap(a, b):

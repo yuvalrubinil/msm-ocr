@@ -1,30 +1,53 @@
 {
   "name": "msm-ocr",
-  "version": "0.1.0",
+  "version": "0.1.0-rc.1",
   "description": "Mobile Simple Math OCR: reads math exercises with the phone's camera, on the device.",
-  "private": true,
+  "license": "MIT",
+  "author": "Yuval Rubin",
+  "homepage": "https://github.com/yuvalrubinil/msm-ocr#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/yuvalrubinil/msm-ocr.git"
+  },
+  "bugs": {
+    "url": "https://github.com/yuvalrubinil/msm-ocr/issues"
+  },
+  "keywords": [
+    "react-native",
+    "ocr",
+    "math",
+    "camera",
+    "scanner",
+    "android",
+    "latex",
+    "education",
+    "worksheet",
+    "on-device"
+  ],
   "main": "src/sdk/react-native/ts/index.ts",
   "types": "src/sdk/react-native/ts/index.ts",
   "files": [
-    "msm-ocr.podspec",
     "react-native.config.js",
     "src/sdk/react-native/ts",
     "src/sdk/react-native/android/build.gradle",
     "src/sdk/react-native/android/src",
-    "src/sdk/react-native/android/maven",
-    "src/sdk/react-native/ios",
-    "src/sdk/ios/Sources",
-    "src/sdk/ios/MathOcrCore.xcframework"
+    "src/sdk/react-native/android/maven"
   ],
   "scripts": {
     "android": "cd src/sdk/android && ./gradlew :scanner:publishReleasePublicationToNpmRepository",
     "ios": "src/sdk/ios/build-core.sh",
-    "prepack": "npm run android",
+    "prepack": "rm -rf src/sdk/react-native/android/maven && npm run android",
     "release": "src/sdk/release.sh"
   },
+  "engines": {
+    "node": ">=18"
+  },
   "peerDependencies": {
-    "react": "*",
-    "react-native": "*"
+    "react": ">=18",
+    "react-native": ">=0.76"
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "codegenConfig": {
     "name": "MathOcrSpec",

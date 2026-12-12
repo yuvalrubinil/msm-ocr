@@ -1,8 +1,10 @@
 """Generate the dataset: fake worksheet photos with labels, in assets/dataset/synthetic/{train,val,test}/ (not in git).
 
-Run EMNIST.sh, HASYv2.sh and fonts.sh first, and build the C++ code.
+Build the C++ code first. The sources (EMNIST, HASYv2 and fonts) are downloaded the first time, into
+assets/dataset/sources/ (see sources.py), and never again.
 
     python generate_dataset.py --count 1000        1000 pages: 800 train, 100 val, 100 test
+    python generate_dataset.py --download          only download the sources (--verify: also check every checksum)
     python generate_dataset.py --divide 70 15 15   another divide, in percent
     python generate_dataset.py --preview           also draw review images in synthetic/preview/
     python generate_dataset.py --find-unreadable   only list bad EMNIST digits, so that pages skip them
@@ -19,7 +21,7 @@ from multiprocessing import get_context
 from pathlib import Path
 import cv2, numpy as np
 from PIL import Image, ImageDraw, ImageFont
-import make_crops
+import make_crops, sources
 
 HERE = Path(__file__).resolve().parent
 DATA = make_crops.DATA
@@ -30,16 +32,12 @@ DIGITS = "0123456789"
 HASY_DIR = {"+": "plus", "×": "times", "/": "slash"}
 # Height relative to a digit, and vertical center (0 = digit top, 1 = digit bottom).
 SIZE = {"+": (.55, .55), "×": (.5, .55), "-": (.08, .55), "=": (.3, .55), "÷": (.5, .55), "·": (.13, .55),
-        "/": (1.1, .5), "?": (1.05, .5), ":": (.45, .6), ".": (.13, .97), ",": (.28, 1.05)}
+        "/": (1.1, .5), "?": (1.05, .5), ":": (.45, .6), ".": (.13, .97), ",": (.28, 1.05), "(": (1.25, .5), ")": (1.25, .5),
+        "□": (.95, .5)}
 HASY_CLASSES = {"+": "plus", r"\times": "times", "x": "times", "X": "times", r"\ast": "times", "/": "slash"}
-HAND_FONTS = sorted(str(p) for p in (DATA / "fonts").glob("*.ttf"))
-PRINT_FONTS = [p for p in (
-    "/usr/share/fonts/truetype/crosextra/Carlito-Regular.ttf", "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf",
-    "/usr/share/fonts/truetype/noto/NotoSerif-Regular.ttf", "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
-    "/usr/share/fonts/truetype/liberation/LiberationSerif-Regular.ttf", "/usr/share/fonts/truetype/lato/Lato-Regular.ttf",
-    "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf",
-    "/usr/share/fonts/opentype/urw-base35/C059-Roman.otf", "/usr/share/texmf/fonts/opentype/public/tex-gyre/texgyretermes-regular.otf",
-) if Path(p).exists()]
+HAND_FONTS = [str(sources.path(d)) for d in sources.HAND_FONTS]
+PRINT_FONTS = [str(sources.path(d)) for d in sources.PRINT_FONTS]
+LABEL_FONT = next(f for f in PRINT_FONTS if f.endswith("/DejaVuSans.ttf"))  # for the review images
 # Of every 5 fonts, one is kept for val and one for test.
 FONTS = {sp: {kind: [f for i, f in enumerate(fonts) if {3: "val", 4: "test"}.get(i % 5, "train") == sp]
               for kind, fonts in (("hand", HAND_FONTS), ("print", PRINT_FONTS))} for sp in SPLITS}
@@ -52,15 +50,9 @@ COLORS = {"emnistdigits": (0, 150, 0), "HASY": (220, 120, 0), "synthetic_font": 
 SYMBOLS = defaultdict(list)  # (source, split, name) -> images, dark ink on white
 
 
-def archive(name, script):
-    if not (DATA / name).exists():
-        raise SystemExit(f"{name} is missing; run src/vision_pipeline/cnn/dataset/{script} first")
-    return DATA / name
-
-
 def emnist(part):
     """Images and labels of EMNIST's own "train" or "test" part."""
-    with zipfile.ZipFile(archive("gzip.zip", "EMNIST.sh")) as zf:
+    with zipfile.ZipFile(sources.path(sources.EMNIST)) as zf:
         raw = lambda kind, header: np.frombuffer(gzip.decompress(zf.read(f"gzip/emnist-digits-{part}-{kind}-ubyte.gz")), np.uint8, offset=header)
         # EMNIST stores images transposed, light ink on black.
         return 255 - raw("images-idx3", 16).reshape(-1, 28, 28).transpose(0, 2, 1), raw("labels-idx1", 8)
@@ -85,7 +77,7 @@ def hasy_split(user):
 
 def load_hasy():
     found = []
-    with tarfile.open(archive("HASYv2.tar.bz2", "HASYv2.sh")) as tar:
+    with tarfile.open(sources.path(sources.HASY)) as tar:
         files = {m.name.removeprefix("./"): m for m in tar.getmembers() if m.isfile()}
         table = io.TextIOWrapper(tar.extractfile(files["hasy-data-labels.csv"]), "utf-8", newline="")
         rows = [r for r in csv.DictReader(table) if r["latex"] in HASY_CLASSES]
@@ -121,8 +113,8 @@ def _smooth(pts, n=14):
     return np.vstack([*out, p[-1:]])
 
 
-def _shape(ch, r):
-    """Strokes in a unit box: (points, curved?). Dots are single points."""
+def _shape(ch, r, neat=False):
+    """Strokes in a unit box: (points, curved?). Dots are single points. neat: printed, not handwritten."""
     u = r.uniform
     j = lambda *pts: [(x + r.normal(0, .025), y + r.normal(0, .02)) for x, y in pts]  # slightly off, as people draw
     if ch == "4" and r.random() < .5:   # open 4 with a sharp corner and a low bowl, in one stroke
@@ -185,6 +177,22 @@ def _shape(ch, r):
         return [([(0, 0)], False)]
     if ch == ",":
         return [([(.2, 0), (.25, .4), (0, 1)], True)]
+    if ch == "□":   # a box for a missing number: printed, or drawn in one or two strokes
+        w = u(.75, 1.25)
+        if neat:
+            return [([(0, 0), (w, 0), (w, 1), (0, 1), (0, 0)], False)]
+        c = [(x + r.normal(0, .04), y + r.normal(0, .04)) for x, y in ((0, 0), (w, 0), (w, 1), (0, 1))]
+        if r.random() < .3:
+            return [([c[0], c[1], c[2]], False), ([c[0], c[3], c[2]], False)]
+        return [([*c, (c[0][0] + u(-.04, .1), c[0][1] + u(-.06, .1))], False)]
+    if ch in "()":   # part of a circle, sometimes stretched, flattened or leaning
+        sweep = np.deg2rad(u(60, 105))
+        a = np.linspace(-sweep / 2, sweep / 2, 5) + u(-.12, .12)
+        xs, ys = (1 - np.cos(a)) * u(.6, 1.15), np.sin(a)
+        xs, ys = xs + u(-.1, .1) * (ys - ys.min()), (ys - ys.min()) / np.ptp(ys)
+        if ch == ")":
+            xs = -xs
+        return [(list(zip(xs - xs.min(), ys)), True)]
     if ch == "?" and r.random() < .5:   # like a 3 that ends in a stem
         return [(j((0, u(.05, .15)), (.25, 0), (.5, .15), (u(.2, .35), u(.34, .42)), (u(.35, .5), .5), (u(.2, .35), u(.68, .78))), True),
                 ([(u(.15, .35), .98)], False)]
@@ -193,11 +201,11 @@ def _shape(ch, r):
     raise KeyError(ch)
 
 
-STROKES = set("0123456789+×/-=÷:·.,?")
+STROKES = set("0123456789+×/-=÷:·.,?()□")
 
 
-def draw_stroke(ch, h, pen, r):
-    """h: full digit height in px. pen: ink width in px."""
+def draw_stroke(ch, h, pen, r, neat=False):
+    """h: full digit height in px. pen: ink width in px. neat: printed, not handwritten."""
     if ch in "·.":
         pen *= r.uniform(1.2, 1.7)
         scale = 1
@@ -210,7 +218,7 @@ def draw_stroke(ch, h, pen, r):
     else:
         scale = h * SIZE.get(ch, (1, .5))[0] * r.uniform(.9, 1.1)
     k, pad = 4, int(pen * 2 + 6)
-    strokes = [(_smooth(p) if curved else np.array(p, float)) for p, curved in _shape(ch, r)]
+    strokes = [(_smooth(p) if curved else np.array(p, float)) for p, curved in _shape(ch, r, neat)]
     strokes = [s * scale + (0 if len(s) < 2 else r.normal(0, scale * .008, s.shape)) for s in strokes]
     allp = np.vstack(strokes)
     lo = allp.min(0)
@@ -282,6 +290,9 @@ def slant(m, k):
 
 def make(ch, h, style, r):
     """-> (mask, top offset from digit top, source name)"""
+    if style["kind"] == "font" and ch == "□":  # few fonts have one, so it's drawn
+        m = draw_stroke(ch, h, style["pen"], r, neat=True)
+        return m, h * SIZE[ch][1] - m.shape[0] / 2, "synthetic_stroke"
     if style["kind"] == "font":
         res = from_font("x" if ch == "×" and style.get("x") else ch, h, style["font"])
         if res is not None:
@@ -399,6 +410,15 @@ def number(page, glyphs, right, y, h, style, ex, pitch, comma=False):
 
 
 DECIMALS = .15  # this part of the + - × exercises
+# This part of the exercises has brackets. Few: enough for the CNN to learn ( and ), not so many that it starts to see
+# them in every 1. Horizontal: 2×(4+9)= or (8-2)×5=. Vertical: the second number, as (25).
+BRACKETS = {"horizontal": .1, "vertical": .04}
+MISSING = .12  # this part of the other horizontal exercises misses a number instead of the answer: 6×?=42
+
+
+def blank(r):
+    """What stands for a missing number: "?" or a box. A line is drawn by the caller."""
+    return "□" if r.random() < .35 else "?"
 
 
 def problem(r):
@@ -418,6 +438,26 @@ def problem(r):
         b = b if op == "×" else f"{b / 10 ** n:.{n}f}"
     glyph = str(r.choice(["×", "×", "·"])) if op == "×" else str(r.choice(["÷", ":", "/"], p=[.3, .2, .5])) if op == "÷" else str(op)
     return a, b, c, glyph
+
+
+def bracketed(r):
+    """An exercise with brackets. -> (as drawn, as text, operands, operator, answer)"""
+    outer = str(r.choice(["×", "+", "-", "÷"], p=[.5, .2, .15, .15]))
+    first = outer == "÷" or r.random() < .5   # the brackets come first, as in (8-2)×5
+    a = int(r.integers(2, 13))
+    v = a * int(r.integers(1, 10)) if outer == "÷" else int(r.integers(2, 25))  # what's in the brackets comes to v
+    if outer == "-":  # nothing below 0
+        a = int(r.integers(1, v)) if first else v + int(r.integers(0, 20))
+    inner = str(r.choice(["+", "-"]))
+    b, c = ((b := int(r.integers(1, v))), v - b) if inner == "+" else ((c := int(r.integers(1, 12))) + v, c)
+    value = {"×": a * v, "+": a + v, "-": v - a if first else a - v, "÷": v // a}[outer]
+    if r.random() < .2:  # the child's answer may be wrong
+        value = max(0, value + int(r.integers(-9, 10)))
+    glyph = str(r.choice(["×", "×", "·"])) if outer == "×" else str(r.choice(["÷", ":"])) if outer == "÷" else outer
+    group = f"({b}{inner}{c})"
+    left, right = (group, str(a)) if first else (str(a), group)
+    o = NORMAL.get(glyph, glyph)
+    return f"{left}{glyph}{right}", f"{left}{o}{right}", [left, right], o, value
 
 
 def vertical(page, x, y, h, q, a_style):
@@ -440,36 +480,65 @@ def vertical(page, x, y, h, q, a_style):
     right, gap = x + (n + 1) * pitch + h, h * r.uniform(1.2, 1.5)
     number(page, ga, right, y, h, q, ex, pitch, comma)
     left = number(page, gb, right, y + gap, h, q, ex, pitch, comma)
+    brackets = r.random() < BRACKETS["vertical"]
+    if brackets:  # around the second number
+        for ch in "()":
+            m, top, src = make(ch, h, q, r)
+            space = h * r.uniform(.05, .2)
+            px = left - space - m.shape[1] if ch == "(" else right + space
+            page.stamp(m, px, y + gap + top, q["color"], ch, src, ex)
+            if ch == "(":
+                left = px
+            else:
+                end = px + m.shape[1]
     m, top, src = make(op, h, q, r)
     ox = min(left, right - len(ga) * pitch) - h * r.uniform(.25, .6) - m.shape[1]
     page.stamp(m, ox, y + gap * r.uniform(.55, 1) + top, q["color"], op, src, ex)
     ly = y + gap + h * r.uniform(1.15, 1.4)
-    line = bar(right - ox + pitch * .3, q["pen"], r, q["kind"] == "hand")
+    line = bar(max(right + pitch * .3, end if brackets else 0) - ox, q["pen"], r, q["kind"] == "hand")
     page.stamp(line, ox, ly, q["color"], "line", "synthetic_stroke", ex)
     if answer:
         number(page, gc, right, ly + h * .4, h, a_style, ex, pitch, comma)
-    o = NORMAL.get(op, op)
-    return ({"layout": "vertical", "text": f"{a}{o}{b}={answer or ''}", "operands": [str(a), str(b)], "operators": [o], "answer": answer})
+    o, b = NORMAL.get(op, op), f"({b})" if brackets else str(b)
+    return ({"layout": "vertical", "text": f"{a}{o}{b}={answer or ''}", "operands": [str(a), b], "operators": [o], "answer": answer})
 
 
 def horizontal(page, x, y, h, q, a_style):
     r, ex = page.r, len(page.exercises)
-    a, b, c, op = problem(r)
-    o = NORMAL.get(op, op)
+    if r.random() < BRACKETS["horizontal"]:
+        drawn, written, operands, o, c = bracketed(r)
+    else:
+        a, b, c, op = problem(r)
+        o = NORMAL.get(op, op)
+        drawn, written, operands = f"{a}{op}{b}", f"{a}{o}{b}", [str(a), str(b)]
+        if r.random() < MISSING:  # a number is missing, and the answer is there: 6×?=42
+            first = r.random() < .3
+            if r.random() < .25:  # an empty line
+                x = text(page, "" if first else f"{a}{op}", x, y, h, q, ex) + h * .15
+                w = h * r.uniform(1.5, 2.5)
+                page.stamp(bar(w, q["pen"], r, q["kind"] == "hand"), x, y + h, q["color"], "blank", "synthetic_stroke", ex)
+                x += w + h * .3
+                x = text(page, f"{op}{b}=" if first else "=", x, y, h, q, ex) + h * .2
+            else:
+                x = text(page, f"{blank(r)}{op}{b}=" if first else f"{a}{op}{blank(r)}=", x, y, h, q, ex) + h * .2
+            text(page, str(c), x, y, h, a_style, ex)
+            operands = ["_", str(b)] if first else [str(a), "_"]
+            return {"layout": "horizontal", "text": f"{'_' if first else a}{o}{b if first else '_'}={c}", "operands": operands,
+                    "operators": [o], "answer": str(c)}
     roll = r.random()
     answer = str(c) if roll < .55 else None
     if r.random() < .2:  # answer on the left, as in "? = 23·4"
-        x = text(page, answer or "?", x, y, h, a_style if answer else q, ex)
-        text(page, f" = {a}{op}{b}", x, y, h, q, ex)
+        x = text(page, answer or blank(r), x, y, h, a_style if answer else q, ex)
+        text(page, f" = {drawn}", x, y, h, q, ex)
     else:
-        x = text(page, f"{a}{op}{b}=", x, y, h, q, ex) + h * .2
+        x = text(page, f"{drawn}=", x, y, h, q, ex) + h * .2
         if answer:
             text(page, answer, x, y, h, a_style, ex)
         elif roll < .75:
-            text(page, "?", x, y, h, q, ex)
+            text(page, blank(r), x, y, h, q, ex)
         elif roll < .92:
             page.stamp(bar(h * r.uniform(1.8, 3), q["pen"], r, q["kind"] == "hand"), x, y + h, q["color"], "blank", "synthetic_stroke", ex)
-    return ({"layout": "horizontal", "text": f"{a}{o}{b}={answer or ''}", "operands": [str(a), str(b)], "operators": [o], "answer": answer})
+    return ({"layout": "horizontal", "text": f"{written}={answer or ''}", "operands": operands, "operators": [o], "answer": answer})
 
 
 def fraction(page, x, y, h, q, a_style):
@@ -710,7 +779,7 @@ def write(job):
 # ---------- review images ----------
 
 def boxes(split):
-    font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 18)
+    font = ImageFont.truetype(LABEL_FONT, 18)
     for p in sorted((OUT / split).glob("*.jpg"))[:8]:
         label = json.loads(p.with_suffix(".json").read_text())
         im = Image.open(p)
@@ -729,18 +798,18 @@ def sheet():
     r = np.random.default_rng(0)
     rows = [(c, "EMNIST", lambda c=c: from_dataset("emnistdigits", c, 56, 6, r, "train")) for c in "0123456789"]
     rows += [(c, "HASY", lambda c=c: from_dataset("HASY", HASY_DIR[c], 44, 6, r, "train")) for c in "+×/"]
-    rows += [(c, "drawn", lambda c=c: draw_stroke(c, 56, 6, r)) for c in DIGITS + "+×/?÷="]
+    rows += [(c, "drawn", lambda c=c: draw_stroke(c, 56, 6, r)) for c in DIGITS + "+×/?÷=()□"]
 
     def font_sample():
         while True:
-            res = from_font(str(r.choice(list("0123456789+×?"))), 50, str(r.choice(HAND_FONTS)))
+            res = from_font(str(r.choice(list("0123456789+×?()"))), 50, str(r.choice(HAND_FONTS)))
             if res is not None:
                 return res[0]
 
     rows += [("font", "handwritten", font_sample)] * (2 if HAND_FONTS else 0)
     cell, n = 84, 14
     img = Image.new("L", (150 + n * cell, len(rows) * cell), 255)
-    d, font = ImageDraw.Draw(img), ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 18)
+    d, font = ImageDraw.Draw(img), ImageFont.truetype(LABEL_FONT, 18)
     for j, (c, src, fn) in enumerate(rows):
         d.text((8, j * cell + 30), f"{c}  {src}", 0, font=font)
         for i in range(n):
@@ -807,7 +876,12 @@ def main():
     ap.add_argument("--clean", action="store_true", help="replace the existing pages")
     ap.add_argument("--preview", action="store_true", help="also draw review images")
     ap.add_argument("--find-unreadable", action="store_true", help="only list unreadable EMNIST digits, then stop")
+    ap.add_argument("--download", action="store_true", help="only download the sources, then stop")
+    ap.add_argument("--verify", action="store_true", help="check every source's checksum, and download again any that's wrong")
     a = ap.parse_args()
+    sources.fetch(verify=a.verify)
+    if a.download:
+        return print(f"all {len(sources.ALL)} sources are in {sources.ROOT}")
     if a.find_unreadable:
         return find_unreadable()
     if sum(a.divide) != 100 or min(a.divide) < 0:
@@ -816,8 +890,6 @@ def main():
     if old and not a.clean:
         ap.error("synthetic/ already has pages; add --clean to replace them")
     make_crops.check()
-    if not HAND_FONTS:
-        print("warning: no fonts (run fonts.sh), so handwriting comes only from EMNIST, HASY and drawn strokes")
     load_emnist()
     load_hasy()
     for p in old:

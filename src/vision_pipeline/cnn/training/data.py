@@ -11,6 +11,9 @@ CROPS = Path(__file__).resolve().parents[4] / "assets/dataset/synthetic/crops"
 # How often to pick each source, next to the others. 0 turns it off. Fonts are over half of the symbols, and real
 # handwriting is harder, so fonts count half.
 SOURCE_WEIGHTS = {"emnistdigits": 1, "HASY": 1, "synthetic_font": .5, "synthetic_stroke": 1, "reject": 1}
+# How often to pick each class, next to the others (1 if not listed). Brackets are rare on worksheets, and a "(" or ")"
+# looks much like a 1: at full weight the CNN would guess them too readily.
+CLASS_WEIGHTS = {"(": .5, ")": .5}
 
 
 class Crops:
@@ -29,10 +32,12 @@ class Crops:
             yield self.images[i:i + size, None].float() / 255, self.labels[i:i + size]
 
     def sampler(self):
-        """Every class equally often, so that rare symbols such as "/" count as much as digits."""
-        source = torch.tensor([float(SOURCE_WEIGHTS[s]) for s in self.source_names], device=self.labels.device)[self.sources]
-        per_class = torch.zeros(len(CLASSES), device=self.labels.device).index_add_(0, self.labels, source)
-        self.cumulative = (source / per_class[self.labels]).double().cumsum(0)
+        """Every class equally often (see CLASS_WEIGHTS), so that rare symbols such as "/" count as much as digits."""
+        d = self.labels.device
+        source = torch.tensor([float(SOURCE_WEIGHTS[s]) for s in self.source_names], device=d)[self.sources]
+        per_class = torch.zeros(len(CLASSES), device=d).index_add_(0, self.labels, source)
+        share = torch.tensor([float(CLASS_WEIGHTS.get(c, 1)) for c in CLASSES], device=d)
+        self.cumulative = (source * share[self.labels] / per_class[self.labels]).double().cumsum(0)
 
     def sample(self, n):
         at = torch.rand(n, device=self.labels.device, dtype=torch.double) * self.cumulative[-1]

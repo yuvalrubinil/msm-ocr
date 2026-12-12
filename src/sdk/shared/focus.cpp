@@ -7,9 +7,15 @@ namespace mathocr {
 
 namespace {
 
-const double kFind = .15;    // how far from a tap to look for an exercise,
-const double kFollow = .04;  // and how far from where it last was. Both next to the picture's shorter side
+const double kTouch = .04;   // a tap this close to an exercise is on it: a finger isn't exact. Next to the shorter side
+const double kSame = .15;    // the tapped exercise, in the next picture, overlaps where it was by this much at least
 const int kPatience = 10;    // after this many pictures without it, forget the tap
+
+double overlap(const Target& a, const Target& b) {
+    double w = std::min(a.x + a.w, b.x + b.w) - std::max(a.x, b.x), h = std::min(a.y + a.h, b.y + b.h) - std::max(a.y, b.y);
+    if (w <= 0 || h <= 0) return 0;
+    return w * h / (a.w * a.h + b.w * b.h - w * h);
+}
 const size_t kLast = 5;      // pictures that vote
 
 }  // namespace
@@ -24,8 +30,16 @@ std::optional<Target> Focus::look(const std::vector<Exercise>& exercises, int wi
     page.clear();
     aspect = double(height) / width;
     for (const Exercise& e : exercises)
-        page.push_back({e.latex, double(e.box.x) / width, double(e.box.y) / height, double(e.box.w) / width, double(e.box.h) / height});
-    return settle(pick());
+        page.push_back({e.latex, double(e.box.x) / width, double(e.box.y) / height, double(e.box.w) / width, double(e.box.h) / height, e.guessed});
+    bool waiting = aimed && !found;
+    std::optional<Target> t = pick();
+    if (waiting && found) {
+        // The tapped exercise, found at last: show it at once, as a tap does.
+        last = {t, t};
+        shown = t->latex;
+        return t;
+    }
+    return settle(t);
 }
 
 std::optional<Target> Focus::tap(double x, double y) {
@@ -41,25 +55,38 @@ std::optional<Target> Focus::tap(double x, double y) {
 }
 
 std::optional<Target> Focus::pick() {
-    auto nearest = [&](double px, double py, double reach) {
+    // The exercise nearest a point, within reach. Of those under it, the one whose middle is nearest.
+    auto nearest = [&](double px, double py, double reach, bool guesses) {
         std::optional<Target> best;
+        double least = reach, mid = 1e9;
         for (const Target& t : page) {
+            if (t.guessed && !guesses) continue;
             double dx = std::max({t.x - px, 0.0, px - t.x - t.w}), dy = std::max({t.y - py, 0.0, py - t.y - t.h}) * aspect;
-            double far = std::hypot(dx, dy);
-            if (far < reach) best = t, reach = far;
+            double far = std::hypot(dx, dy), m = std::hypot(t.x + t.w / 2 - px, (t.y + t.h / 2 - py) * aspect);
+            if (far < least - 1e-9 || (far <= least + 1e-9 && m < mid)) best = t, least = far, mid = m;
         }
         return best;
     };
     if (aimed) {
-        if (auto t = nearest(aimX, aimY, std::min(1.0, aspect) * (found ? kFollow : kFind))) {
-            aimX = t->x + t->w / 2, aimY = t->y + t->h / 2;
-            found = true, misses = 0;
+        std::optional<Target> t;
+        double scale = std::min(1.0, aspect);
+        if (found) {
+            // The same exercise, where it just was. Never a neighbor: a missed picture is only a miss.
+            double most = kSame;
+            for (const Target& c : page)
+                if (double o = overlap(c, held); o > most) most = o, t = c;
+        } else {
+            // Under the finger, even if it's only maybe an exercise. Never one next to it: the user tapped this one.
+            t = nearest(aimX, aimY, kTouch * scale, true);
+        }
+        if (t) {
+            held = *t, found = true, misses = 0;
             return t;
         }
         if (++misses < kPatience) return std::nullopt;
         aimed = false;
     }
-    return nearest(.5, .5, 1e9);
+    return nearest(.5, .5, 1e9, false);
 }
 
 std::optional<Target> Focus::settle(const std::optional<Target>& seen) {

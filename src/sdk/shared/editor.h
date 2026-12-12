@@ -9,7 +9,7 @@ namespace mathocr {
 // One symbol, which can be tapped. Digits are one by one. A fraction's empty part is a blank.
 struct Item {
     enum Type { Sign, Blank, Fraction } type;
-    std::string text;  // of a sign: a digit, . + − × ÷ or =
+    std::string text;  // of a sign: a digit, . + − × ÷ = ( or )
     std::vector<Item> top, bottom;
 };
 
@@ -47,7 +47,7 @@ public:
     };
     void place(const Caret& caret);
 
-    // A digit, . + − × ÷ = or "blank", "fraction", "delete", "left", "right"
+    // A digit, . + − × ÷ = ( ) or "blank", "fraction", "delete", "left", "right"
     void press(const std::string& key);
     bool canPress(const std::string& key) const;
 

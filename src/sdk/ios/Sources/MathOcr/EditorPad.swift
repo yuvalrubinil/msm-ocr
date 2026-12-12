@@ -33,7 +33,7 @@ struct EditorPad: View {
         ["7", "8", "9", "÷", "delete"],
         ["4", "5", "6", "×", "fraction"],
         ["1", "2", "3", "−", "blank"],
-        ["0", ".", "=", "+", "left right"],
+        ["0", ". =", "( )", "+", "left right"],
     ]
 
     var body: some View {

@@ -1,0 +1,43 @@
+# On every push and pull request: build the pipeline on Linux, run the tests, and the benchmark on real photos.
+# The benchmark fails if an exercise that was read right isn't any more (see docs/benchmark.md).
+name: CI
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      # opencv-mobile and ncnn, downloaded by CMake
+      - uses: actions/cache@v4
+        with:
+          path: |
+            build/_deps/*-src
+            build/_deps/*-subbuild
+          key: deps-${{ runner.os }}-${{ hashFiles('src/vision_pipeline/CMakeLists.txt') }}
+      - name: Build the pipeline
+        run: uvx cmake -S src/vision_pipeline -B build -DCMAKE_BUILD_TYPE=Release && uvx cmake --build build -j 4
+      - name: Test the pipeline
+        run: for t in symbols layout repair; do build/test_$t; done
+      - name: Test the SDK's shared C++
+        run: uvx cmake -S src/sdk/shared -B build/shared && uvx cmake --build build/shared -j 4 && build/shared/test_shared
+      - name: Test the React Native LaTeX
+        run: node --test src/sdk/react-native/tests/latex.test.ts
+      - name: Benchmark
+        run: |
+          set -o pipefail
+          python3 src/vision_pipeline/tools/benchmark.py --check | tee benchmark.txt
+      - if: always()
+        name: Benchmark summary, compared with the last release
+        run: |
+          { echo '## Benchmark'; echo; python3 src/vision_pipeline/tools/benchmark.py --markdown
+            if grep -q '^Worse than\|^WORSE than' benchmark.txt; then echo; echo '### Worse'; echo '```'; sed -n '/^Worse than\|^WORSE than/,/^$/p' benchmark.txt; echo '```'; fi
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,77 @@
+# The benchmark
+
+Real photos of worksheets, and what's really written on them. It's how we know whether a change made msm-ocr better or worse at what matters: reading real pages.
+
+```sh
+python3 src/vision_pipeline/tools/benchmark.py            # after building (see the main README)
+python3 src/vision_pipeline/tools/benchmark.py --all      # also list the exercises read right
+```
+
+## What's in it
+
+`assets/benchmark/`:
+
+| | |
+|---|---|
+| `photos/` | 15 photos: printed worksheets, a child's handwritten page photographed from several sides, a worksheet on a screen, and one drawn for testing |
+| `answers.json` | every exercise on every photo, as msm-ocr should write it in LaTeX, and its layout. Exercises cut off at the edge of a photo are left out |
+| `baseline.json` | how each exercise did when the benchmark was last saved, for CI |
+| `releases.json` | the results of every release |
+
+Some exercises are there because msm-ocr can't read them yet: powers, square brackets, negative numbers and fractions inside fractions. They show what's left to do. See the [roadmap](roadmap.md).
+
+## How it scores
+
+Each exercise read is paired with the closest answer. Every exercise gets one of:
+
+| | |
+|---|---|
+| ✓ right | read exactly right |
+| ☝ with a tap | read right, but only shown where the user taps: it has no `=` and a `−` or `÷`, which might be stray marks |
+| ~ partly | read, but not exactly. Its score is how close: the share of its symbols that are right |
+| ✗ missed | not read at all |
+
+Then, by type of exercise: how many are right, right with a tap, and the average score. An exercise counts toward each of its types: horizontal or vertical, printed or handwritten, fraction, brackets, blank, power… And the number of extra exercises: things read as an exercise that aren't one.
+
+## In CI
+
+On every push and pull request, GitHub Actions builds the pipeline, runs the tests and runs `benchmark.py --check`. It fails if an exercise that was read right isn't any more. Exercises that got better are listed, and don't fail it.
+
+**After an improvement**, or a change you accept, save the result as the new baseline, and commit `baseline.json`:
+
+```sh
+python3 src/vision_pipeline/tools/benchmark.py --save
+```
+
+**To add a photo**, put it in `photos/` and write its exercises in `answers.json`, then `--save`.
+
+## Every release
+
+Every run compares with the last release: after each number is how much it changed since then, in percentage points, and which exercises got better or worse.
+
+At a release, `release.sh` runs `benchmark.py --release <version>`. That keeps the results in `assets/benchmark/releases.json`, adds the table below, and the table goes into the release notes too. `--markdown` prints the table on its own.
+
+### before 0.1.0
+
+The last commit before brackets, missing numbers and the new model: where we started.
+
+2026-12-12, commit `1e2d5f9`, model `f5598e89`. The first one.
+
+| type | exercises | right | with a tap | score |
+|---|---:|---:|---:|---:|
+| all | 87 | 44% | 44% | 56% |
+| printed | 66 | 33% | 33% | 48% |
+| horizontal | 52 | 21% | 21% | 30% |
+| brackets | 35 | 0% | 0% | 20% |
+| vertical | 35 | 77% | 77% | 95% |
+| several operations | 32 | 0% | 0% | 5% |
+| handwritten | 21 | 76% | 76% | 81% |
+| blank | 17 | 65% | 65% | 79% |
+| fraction | 16 | 38% | 38% | 56% |
+| no = | 16 | 0% | 0% | 0% |
+| power | 5 | 0% | 0% | 0% |
+| calculation in a fraction | 4 | 0% | 0% | 0% |
+| negative number | 3 | 0% | 0% | 0% |
+| square brackets | 1 | 0% | 0% | 0% |
+
+Extra exercises, that aren't on the photos: 11.

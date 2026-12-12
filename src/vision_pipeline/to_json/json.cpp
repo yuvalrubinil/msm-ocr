@@ -3,7 +3,7 @@
 
 namespace mathocr {
 
-std::string toJson(const std::vector<Exercise>& exercises, bool details) {
+std::string toJson(const std::vector<Exercise>& exercises, bool details, bool guesses) {
     std::string s = "{\"exercises\": [";
     auto quoted = [](const std::string& v) {
         std::string r = "\"";
@@ -22,12 +22,15 @@ std::string toJson(const std::vector<Exercise>& exercises, bool details) {
         return r + "]";
     };
     auto orNull = [&](const std::string& v) { return v.empty() ? "null" : quoted(v); };
-    for (size_t i = 0; i < exercises.size(); i++) {
-        const Exercise& e = exercises[i];
-        s += std::string(i ? ",\n  " : "\n  ") + "{\"latex\": " + quoted(e.latex) + ", \"box\": " + box(e.box) + ", \"confidence\": " + decimal(e.confidence);
+    bool first = true;
+    for (const Exercise& e : exercises) {
+        if (e.guessed && !guesses) continue;
+        s += std::string(first ? "\n  " : ",\n  ") + "{\"latex\": " + quoted(e.latex) + ", \"box\": " + box(e.box) + ", \"confidence\": " + decimal(e.confidence);
         if (details)
-            s += ", \"text\": " + quoted(e.text) + ", \"operands\": " + list(e.operands) + ", \"operators\": " + list(e.operators) + ", \"answer\": " + orNull(e.answer);
+            s += ", \"text\": " + quoted(e.text) + ", \"operands\": " + list(e.operands) + ", \"operators\": " + list(e.operators) + ", \"answer\": " + orNull(e.answer) + ", \"layout\": " + quoted(e.layout);
+        if (e.guessed) s += ", \"guessed\": true";
         s += "}";
+        first = false;
     }
     return s + "]}";
 }

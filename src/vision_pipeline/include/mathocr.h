@@ -34,23 +34,26 @@ struct ReadSymbol {
 
 // One part of an exercise, as written.
 struct Part {
-    enum Type { Number, Fraction, Operator, Equals, Blank } type;
-    std::string value;                   // of a number, or + - * /
+    enum Type { Number, Fraction, Operator, Equals, Blank, Bracket } type;
+    std::string value;                   // of a number, + - * /, or ( )
     std::string numerator, denominator;  // of a fraction; empty if blank
     Box box;
 };
 
 struct Exercise {
     std::string layout;                  // "vertical", "horizontal" or "long division"
-    std::string text;                    // as written: "23+45=68", "?=23*4", "12/36=_/3"
+    std::string text;                    // as written: "23+45=68", "?=23*4", "12/36=_/3", "2*(4+9)=13"
     std::string latex;                   // the same, as LaTeX; \square is a blank
     std::vector<Part> parts;             // the same, part by part
-    std::vector<std::string> operands;   // numbers, or fractions such as "2/8"
-    std::vector<std::string> operators;  // + - * /
+    std::vector<std::string> operands;   // numbers, fractions such as "2/8", or brackets such as "(4+9)"
+    std::vector<std::string> operators;  // + - * /, outside brackets
     std::string answer;                  // empty if blank or "?"; "_/3" if part of it is
     Box box;
     float confidence;  // of its least certain symbol
     std::vector<ReadSymbol> symbols;
+    // No "=", and a "-" or "/" that could be a stray mark, as in "4·3−10". Maybe an exercise: the scanner shows it
+    // only where the user taps, and toJson() leaves it out.
+    bool guessed = false;
 };
 
 // The whole pipeline: reads every exercise in a photo. The photo must be the right way up.
@@ -70,6 +73,7 @@ private:
 };
 
 // For each exercise: its LaTeX, box and confidence. Details are only for our own scoring.
-std::string toJson(const std::vector<Exercise>& exercises, bool details = false);
+// With guesses, also the exercises that are only shown where the user taps, marked "guessed": true.
+std::string toJson(const std::vector<Exercise>& exercises, bool details = false, bool guesses = false);
 
 }  // namespace mathocr
