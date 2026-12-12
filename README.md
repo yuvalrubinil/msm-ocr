@@ -150,4 +150,4 @@ If the classes changed, update `kClasses` in `src/vision_pipeline/cnn/net.h` too
 
 ## License
 
-Not chosen yet. Until then, all rights reserved.
+[MIT](LICENSE). What changed in each version: [CHANGELOG](CHANGELOG.md).

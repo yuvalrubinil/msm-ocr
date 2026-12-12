@@ -12,7 +12,13 @@ From your last change to `npm install msm-ocr`. You commit and tag; GitHub Actio
 
 ## Every release
 
-**1. Commit your work, and let CI check it**
+**1. Write the release notes, with the work**
+
+Add them as you work, so they go in with the changes they describe. The commit that gets the tag must contain its own notes, so that the tag, its `CHANGELOG.md` and the npm package all say the same thing. A tag that's been pushed shouldn't be moved.
+
+In `CHANGELOG.md`, under `## [Unreleased]`, say what changed for an app developer: **Added**, **Changed**, **Fixed**, **Removed**, **Known limitations**. A change that breaks apps goes first under Changed, marked **Breaking:**, with what to do.
+
+**2. Commit the work and its notes, and let CI check them**
 
 ```sh
 git status                      # look before adding: nothing secret, no stray files
@@ -22,10 +28,6 @@ git push
 ```
 
 Wait for the CI run on GitHub to pass: the tests, and the benchmark (no exercise that was read right got worse). Its summary page shows the benchmark table compared with the last release.
-
-**2. Write the release notes**
-
-In `CHANGELOG.md`, under `## [Unreleased]`, say what changed for an app developer: **Added**, **Changed**, **Fixed**, **Removed**, **Known limitations**. A change that breaks apps goes first under Changed, marked **Breaking:**, with what to do. Commit and push it.
 
 **3. Start the release**
 

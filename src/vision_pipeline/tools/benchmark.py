@@ -20,6 +20,27 @@ BENCH = ROOT / "assets/benchmark"
 HISTORY = ROOT / "docs/benchmark.md"
 RELEASES = BENCH / "releases.json"
 COLUMNS = (("right", "right"), ("tap", "with a tap"), ("score", "score"))
+COLOR = sys.stdout.isatty()  # only in a terminal, not in logs or files
+
+
+def paint(text, good):
+    """Green if it got better, red if worse: ANSI colors in a terminal, a dot in Markdown."""
+    if good is None:
+        return text
+    if COLOR:
+        return f"\033[{32 if good else 31}m{text}\033[0m"
+    return text
+
+
+def change(now, then, markdown, more_is_better=True):
+    """The change since the last release, colored: " (+12)", or nothing."""
+    if then is None or now == then:
+        return ""
+    good = (now > then) == more_is_better
+    text = f"{now - then:+d}" if isinstance(now, int) else f"{round((now - then) * 100):+d}"
+    if text in ("+0", "-0"):
+        return ""
+    return f" {'🟢' if good else '🔴'} {text}" if markdown else " " + paint(f"({text})", good)
 # Best first. "tap": read right, but only shown where the user taps (no "=", and a "-" or "/" that may be a stray mark).
 STATUS = {"right": "✓", "tap": "☝", "partly": "~", "missed": "✗"}
 RANK = {s: i for i, s in enumerate(reversed(list(STATUS)))}
@@ -118,17 +139,17 @@ def table(types, before, markdown):
             return f"{now:.0%}"
         if t not in before["types"]:
             return f"{now:.0%} (new)"
-        then = before["types"][t][key] / before["types"][t]["n"]
-        change = round((now - then) * 100)
-        return f"{now:.0%}" + (f" ({change:+d})" if change else "")
+        return f"{now:.0%}" + change(now, before["types"][t][key] / before["types"][t]["n"], markdown)
     order = sorted(types, key=lambda t: (t != "all", -types[t]["n"], t))
     head = ["type", "exercises", *(name for _, name in COLUMNS)]
     rows = [[t, str(int(types[t]["n"])), *(cell(t, key) for key, _ in COLUMNS)] for t in order]
     if markdown:
         lines = ["| " + " | ".join(head) + " |", "|---|" + "---:|" * (len(head) - 1)]
         return "\n".join(lines + ["| " + " | ".join(r) + " |" for r in rows])
-    widths = [max(len(r[i]) for r in [head, *rows]) for i in range(len(head))]
-    fmt = lambda r: "  ".join(c.ljust(widths[i]) if i == 0 else c.rjust(widths[i]) for i, c in enumerate(r))
+    visible = lambda c: len(re.sub(r"\033\[[0-9;]*m", "", c))  # colors take no room
+    widths = [max(visible(r[i]) for r in [head, *rows]) for i in range(len(head))]
+    pad = lambda c, w, left: (c + " " * (w - visible(c))) if left else (" " * (w - visible(c)) + c)
+    fmt = lambda r: "  ".join(pad(c, widths[i], i == 0) for i, c in enumerate(r))
     return "\n".join([fmt(head), *(fmt(r) for r in rows)])
 
 
@@ -189,21 +210,21 @@ def main():
     title = f"compared with {last['version']}" if last else "no release to compare with yet"
     if a.markdown:
         print(table(types, last, True))
-        print(f"\nExtra exercises, that aren't on the photos: {extra_total}" + (f" (was {last['extra']})" if last else ""))
+        print(f"\nExtra exercises, that aren't on the photos: {extra_total}" + change(extra_total, last and last["extra"], True, False))
         return
     print("\n".join(report))
     print(f"\n{title}:\n{table(types, last, False)}")
-    print(f"\nextra exercises, that aren't on the photos: {extra_total}" + (f" (was {last['extra']})" if last else ""))
+    print(f"\nextra exercises, that aren't on the photos: {extra_total}" + change(extra_total, last and last["extra"], False, False))
     print("✓ right   ☝ right, shown only on a tap   ~ partly, the score is how close   ✗ missed")
     if last:
         better, worse = compare(results, last["exercises"], truth)
         if better:
-            print(f"\nBetter than {last['version']}:\n  " + "\n  ".join(better))
+            print(paint(f"\nBetter than {last['version']}:", True) + "\n  " + "\n  ".join(better))
         if worse:
-            print(f"\nWorse than {last['version']}:\n  " + "\n  ".join(worse))
+            print(paint(f"\nWorse than {last['version']}:", False) + "\n  " + "\n  ".join(worse))
     _, regressions = compare(results, baseline, truth)
     if regressions:
-        print("\nWORSE than the baseline:\n  " + "\n  ".join(regressions))
+        print(paint("\nWORSE than the baseline:", False) + "\n  " + "\n  ".join(regressions))
 
     if a.save or a.release:
         baseline_file.write_text(json.dumps(results, indent=1, ensure_ascii=False) + "\n")
@@ -216,7 +237,7 @@ def main():
         section = (f"\n### {a.release}\n\n{snapshot['date']}, commit `{snapshot['commit']}`, model `{model}`. "
                    + (f"Changes are since {last['version']}, in percentage points." if last else "The first one.")
                    + f"\n\n{table(types, last, True)}\n\nExtra exercises, that aren't on the photos: {extra_total}"
-                   + (f" (was {last['extra']})" if last else "") + ".\n")
+                   + change(extra_total, last and last["extra"], True, False) + ".\n")
         HISTORY.write_text(HISTORY.read_text().rstrip("\n") + "\n" + section)
         print(f"kept {a.release} in {RELEASES.relative_to(ROOT)}, and its table in {HISTORY.relative_to(ROOT)}")
     if a.check and regressions:

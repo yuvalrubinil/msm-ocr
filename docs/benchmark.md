@@ -75,3 +75,26 @@ The last commit before brackets, missing numbers and the new model: where we sta
 | square brackets | 1 | 0% | 0% | 0% |
 
 Extra exercises, that aren't on the photos: 11.
+
+### 0.1.0-rc.1
+
+2026-12-12, commit `66fd7d2`, model `14949a8e`. Changes are since before 0.1.0, in percentage points.
+
+| type | exercises | right | with a tap | score |
+|---|---:|---:|---:|---:|
+| all | 87 | 76% 🟢 +32 | 78% 🟢 +34 | 90% 🟢 +34 |
+| printed | 66 | 76% 🟢 +42 | 79% 🟢 +45 | 90% 🟢 +42 |
+| horizontal | 52 | 63% 🟢 +42 | 67% 🟢 +46 | 86% 🟢 +56 |
+| brackets | 35 | 74% 🟢 +74 | 74% 🟢 +74 | 85% 🟢 +65 |
+| vertical | 35 | 94% 🟢 +17 | 94% 🟢 +17 | 97% 🟢 +2 |
+| several operations | 32 | 66% 🟢 +66 | 72% 🟢 +72 | 86% 🟢 +81 |
+| handwritten | 21 | 76% | 76% | 91% 🟢 +11 |
+| blank | 17 | 65% | 65% | 92% 🟢 +13 |
+| fraction | 16 | 56% 🟢 +19 | 56% 🟢 +19 | 80% 🟢 +24 |
+| no = | 16 | 25% 🟢 +25 | 38% 🟢 +38 | 66% 🟢 +66 |
+| power | 5 | 0% | 0% | 29% 🟢 +29 |
+| calculation in a fraction | 4 | 75% 🟢 +75 | 75% 🟢 +75 | 75% 🟢 +75 |
+| negative number | 3 | 0% | 0% | 0% |
+| square brackets | 1 | 0% | 0% | 59% 🟢 +59 |
+
+Extra exercises, that aren't on the photos: 3 🟢 -8.
