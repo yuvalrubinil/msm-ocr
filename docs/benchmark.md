@@ -98,3 +98,26 @@ Extra exercises, that aren't on the photos: 11.
 | square brackets | 1 | 0% | 0% | 59% 🟢 +59 |
 
 Extra exercises, that aren't on the photos: 3 🟢 -8.
+
+### 0.2.0
+
+2026-12-12, commit `dede93f+`, model `14949a8e`. Changes are since 0.1.0-rc.1, in percentage points.
+
+| type | exercises | right | with a tap | score |
+|---|---:|---:|---:|---:|
+| all | 87 | 76% | 78% | 90% |
+| printed | 66 | 76% | 79% | 90% |
+| horizontal | 52 | 63% | 67% | 86% |
+| brackets | 35 | 74% | 74% | 85% |
+| vertical | 35 | 94% | 94% | 97% |
+| several operations | 32 | 66% | 72% | 86% |
+| handwritten | 21 | 76% | 76% | 91% |
+| blank | 17 | 65% | 65% | 92% |
+| fraction | 16 | 56% | 56% | 80% |
+| no = | 16 | 25% | 38% | 66% |
+| power | 5 | 0% | 0% | 29% |
+| calculation in a fraction | 4 | 75% | 75% | 75% |
+| negative number | 3 | 0% | 0% | 0% |
+| square brackets | 1 | 0% | 0% | 59% |
+
+Extra exercises, that aren't on the photos: 3.

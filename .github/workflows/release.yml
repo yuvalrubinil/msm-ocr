@@ -65,7 +65,7 @@ jobs:
     timeout-minutes: 45
     permissions:
       contents: write   # the tag and the GitHub Release
-      id-token: write   # npm trusted publishing, and provenance
+      id-token: write   # npm trusted publishing (npm adds provenance itself, once the repo is public)
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
@@ -99,7 +99,7 @@ jobs:
         run: |
           v=${{ needs.new-version.outputs.version }}
           case "$v" in *-*) tag=next ;; *) tag=latest ;; esac   # 0.2.0-rc.1 goes to next, 0.2.0 to latest
-          npm publish "msm-ocr-$v.tgz" --tag "$tag" --provenance --access public
+          npm publish "msm-ocr-$v.tgz" --tag "$tag" --access public
       - name: Tag it and make the GitHub Release
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |

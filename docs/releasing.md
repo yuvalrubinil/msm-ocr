@@ -1,18 +1,20 @@
-# Releasing a version
+# Releasing to npm
 
-A push to `main` with a new version in `package.json` publishes it. A push without one only runs the tests.
+Do these on `dev`, in this order. Replace `0.2.0` with the new version.
 
-**1. Release notes**
+**1. Write the release notes**
 
-Write what changed under `## [Unreleased]` in `CHANGELOG.md`, for app developers: **Added**, **Changed**, **Fixed**, **Known limitations**. Then:
+In `CHANGELOG.md`, under `## [Unreleased]`, write what changed. Save the file.
+
+**2. Set the version**
 
 ```sh
 npm run release 0.2.0
 ```
 
-It sets the version, moves your notes under `0.2.0` and adds the benchmark table. Read `CHANGELOG.md`.
+This puts `0.2.0` in `package.json` and moves your notes under `## [0.2.0]`.
 
-**2. Commit and push**
+**3. Commit and push `dev`**
 
 ```sh
 git add -A
@@ -20,25 +22,33 @@ git commit -m "Release 0.2.0"
 git push
 ```
 
-**3. npm: GitHub does it**
+**4. Test iOS**
 
-On the Actions tab, the Release workflow runs every check on every platform (benchmark, Android, iOS, React Native). Only if all pass, it publishes `0.2.0` to npm, tags the commit `v0.2.0`, and makes the GitHub Release with your notes. If anything fails, nothing is published: fix it and push again.
+On GitHub → **Actions** → **iOS** → **Run workflow** → branch `dev` → **Run workflow**.
+Then the same for **React Native**.
+Wait until both are green ✅.
 
-## Versions
+**5. Merge into `main`**
 
-- `0.2.0`: something new, or apps must change something. `0.1.1`: fixes only.
-- `0.2.0-rc.1`: a try-out. It's published as `next`, so only `npm install msm-ocr@next` gets it.
-- A version number can be published only once. A bad one: release a fixed version, then `npm deprecate msm-ocr@0.2.0 "Broken, use 0.2.1"`.
+```sh
+git checkout main
+git merge dev
+git push
+git checkout dev
+```
 
-## The checks
+**6. Wait**
 
-Each runs by itself when its files change, and all of them before a release. The Mac jobs (iOS) run only on `main`: on another branch, such as `dev`, start them on the Actions tab with **Run workflow**.
+On GitHub → **Actions** → **Release**. When it's green ✅, `0.2.0` is on npm.
 
-- `benchmark.yml`: the pipeline's tests, and the benchmark table compared with the last release
-- `android.yml`: builds the Kotlin SDK and its example
-- `ios.yml`: tests Core.swift on Linux, then builds and tests the Swift SDK on a Mac
-- `react-native.yml`: the TypeScript, then the example app on Android and on iOS
+If anything is red ❌, nothing was published: fix it on `dev`, push, and do step 5 again.
 
-## Once
+## Version numbers
 
-On npmjs.com: msm-ocr → **Settings** → **Trusted Publisher** → GitHub Actions, user `yuvalrubinil`, repository `msm-ocr`, workflow `release.yml`. That lets GitHub publish without a password.
+- `0.2.0-rc.1`: a try-out, for `npm install msm-ocr@next`
+- `0.2.0`: a real release, for `npm install msm-ocr`
+- Each number can be used only once.
+
+## Only the first time
+
+On npmjs.com → msm-ocr → **Settings** → **Trusted Publisher**: GitHub Actions, user `yuvalrubinil`, repository `msm-ocr`, workflow `release.yml`.

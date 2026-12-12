@@ -1,7 +1,7 @@
 #!/bin/sh
 # Gets a version ready to publish:  npm run release 0.2.0
 # Sets the version, turns CHANGELOG.md's [Unreleased] into it with the benchmark table, and keeps the benchmark's results.
-# It doesn't commit or push: you do, and CI publishes it when it's on main.
+# It doesn't commit or push: you do, on dev, then merge into main, where CI publishes it.
 set -e
 cd "$(dirname "$0")/../.."
 v="$1"
@@ -30,4 +30,4 @@ repo = "https://github.com/yuvalrubinil/msm-ocr"
 s = re.sub(r"^\[Unreleased\]: .*$", f"[Unreleased]: {repo}/compare/v{v}...HEAD\n[{v}]: {repo}/releases/tag/v{v}", s, count=1, flags=re.M)
 p.write_text(s)
 PY
-echo "Ready: $v. Read CHANGELOG.md, then commit and push to main; CI publishes it."
+echo "Ready: $v. Read CHANGELOG.md, then commit it on dev and merge into main; CI publishes it. See docs/releasing.md"
