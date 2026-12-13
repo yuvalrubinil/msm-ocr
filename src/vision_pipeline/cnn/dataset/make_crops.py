@@ -16,10 +16,11 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[4]
 DATA = ROOT / "assets/dataset"
 FINDER = ROOT / "build/find_symbols"
-CLASSES = [*"0123456789", "+", "×", "/", "?", "(", ")", "reject"]  # "reject" stays last
-SOURCES = ["emnistdigits", "HASY", "synthetic_font", "synthetic_stroke", "reject"]
-# Drawn symbols that the CNN learns as another class: a box for a missing number is a blank, like "?".
-SAME = {"□": "?"}
+CLASSES = [*"0123456789", "+", "×", "/", "?", "(", ")", "<", ">", "≈", "reject"]  # "reject" stays last
+SOURCES = ["emnistdigits", "HASY", "synthetic_font", "synthetic_stroke", "reject", "mathwriting"]
+# Drawn symbols that the CNN learns as another class: a box for a missing number is a blank, like "?". The empty
+# circle of a comparison is a 0: grouping tells it from a digit by its place (see circles() in to_json/group.cpp).
+SAME = {"□": "?", "○": "0"}
 
 
 def overlap(a, b, pad=2):

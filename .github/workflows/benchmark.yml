@@ -1,5 +1,6 @@
 # The pipeline: build it on Linux, run its tests and the benchmark on real photos, and show the table
 # compared with the last release. It fails if an exercise that was read right isn't any more (see docs/benchmark.md).
+# In a release it also fails if anything is worse than the last release, unless the release was run by hand with allow-worse.
 name: Benchmark
 on:
   push:
@@ -14,6 +15,9 @@ on:
     paths: *paths
   workflow_dispatch:
   workflow_call: # by release.yml
+    inputs:
+      release: { type: boolean, default: false }
+      allow-worse: { type: boolean, default: false }
 permissions:
   contents: read
 # A newer push makes an older run useless. In a release (github.workflow is then "Release"), nothing is cancelled.
@@ -44,9 +48,20 @@ jobs:
         run: |
           set -o pipefail
           python3 src/vision_pipeline/tools/benchmark.py --check | tee benchmark.txt
+      - name: Not worse than the last release
+        if: inputs.release
+        run: |
+          python3 src/vision_pipeline/tools/benchmark.py --check-release > release.txt && { tail -1 release.txt; exit 0; }
+          sed -n '/^Not releasing/,$p' release.txt
+          if [ "${{ inputs.allow-worse }}" = true ]; then
+            echo "::warning::Worse than the last release, released anyway (allow-worse)"
+          else
+            echo "::error::Worse than the last release. To release anyway: Actions, Release, Run workflow, branch main, tick allow-worse"; exit 1
+          fi
       - if: always()
         name: Benchmark summary, compared with the last release
         run: |
           { echo '## Benchmark'; echo; python3 src/vision_pipeline/tools/benchmark.py --markdown
             if grep -q '^Worse than\|^WORSE than' benchmark.txt; then echo; echo '### Worse'; echo '```'; sed -n '/^Worse than\|^WORSE than/,/^$/p' benchmark.txt; echo '```'; fi
+            if [ -f release.txt ] && grep -q '^Not releasing' release.txt; then echo; echo '### Why the release stopped'; echo '```'; sed -n '/^Not releasing/,$p' release.txt; echo '```'; fi
           } >> "$GITHUB_STEP_SUMMARY"

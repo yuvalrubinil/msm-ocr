@@ -110,6 +110,8 @@ private struct FieldView: View {
             switch symbol {
             case .blank:
                 BlankView(em: em, color: ink)
+            case .sign("○"):  // the gap for a < or >
+                BlankCircle(em: em, color: ink)
             case .sign(let text):
                 let number = text == "." || text.first?.isNumber == true
                 Text(text)
@@ -142,6 +144,18 @@ private struct BlankView: View {
         rounded(em * 0.12)
             .strokeBorder(color, lineWidth: em * 0.05)
             .frame(width: em * 0.75, height: em * 0.75)
+            .padding(.horizontal, em * 0.1)
+    }
+}
+
+private struct BlankCircle: View {
+    let em: CGFloat
+    let color: Color
+
+    var body: some View {
+        Circle()
+            .strokeBorder(color, lineWidth: em * 0.05)
+            .frame(width: em * 0.8, height: em * 0.8)
             .padding(.horizontal, em * 0.1)
     }
 }

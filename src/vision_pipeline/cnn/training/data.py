@@ -10,7 +10,7 @@ CROPS = Path(__file__).resolve().parents[4] / "assets/dataset/synthetic/crops"
 
 # How often to pick each source, next to the others. 0 turns it off. Fonts are over half of the symbols, and real
 # handwriting is harder, so fonts count half.
-SOURCE_WEIGHTS = {"emnistdigits": 1, "HASY": 1, "synthetic_font": .5, "synthetic_stroke": 1, "reject": 1}
+SOURCE_WEIGHTS = {"emnistdigits": 1, "HASY": 1, "mathwriting": 1, "synthetic_font": .5, "synthetic_stroke": 1, "reject": 1}
 # How often to pick each class, next to the others (1 if not listed). Brackets are rare on worksheets, and a "(" or ")"
 # looks much like a 1: at full weight the CNN would guess them too readily.
 CLASS_WEIGHTS = {"(": .5, ")": .5}

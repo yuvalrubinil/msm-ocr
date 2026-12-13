@@ -34,8 +34,10 @@ struct ReadSymbol {
 
 // One part of an exercise, as written.
 struct Part {
-    enum Type { Number, Fraction, Operator, Equals, Blank, Bracket } type;
-    std::string value;                   // of a number, + - * /, or ( )
+    enum Type { Number, Fraction, Operator, Equals, Blank, Bracket, Compare } type;
+    // Of a number, + - * /, or ( ). Of a fraction, its whole number if mixed: the 2 of 2¾. Of Equals, "~" if it's ≈.
+    // Of Compare, < or >, or empty: the gap for one, such as an empty circle.
+    std::string value;
     std::string numerator, denominator;  // of a fraction; empty if blank
     Box box;
 };
@@ -43,7 +45,7 @@ struct Part {
 struct Exercise {
     std::string layout;                  // "vertical", "horizontal" or "long division"
     std::string text;                    // as written: "23+45=68", "?=23*4", "12/36=_/3", "2*(4+9)=13"
-    std::string latex;                   // the same, as LaTeX; \square is a blank
+    std::string latex;                   // the same, as LaTeX; \square is a blank, \bigcirc the gap for a < or >
     std::vector<Part> parts;             // the same, part by part
     std::vector<std::string> operands;   // numbers, fractions such as "2/8", or brackets such as "(4+9)"
     std::vector<std::string> operators;  // + - * /, outside brackets

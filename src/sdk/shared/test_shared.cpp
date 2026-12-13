@@ -105,7 +105,9 @@ static void editing() {
     const std::string vertical = "\\begin{array}{r} 23 \\\\ + 45 \\\\ \\hline \\end{array}";
     for (std::string latex : {std::string("12 - 3 = \\square"), std::string("84 \\div 4 = 21"), std::string("3.5 + 2.1 ="), std::string("23 \\times 4 = 92"),
                               std::string("\\frac{2}{8} = \\frac{\\square}{4}"), std::string("\\square = \\frac{2}{8} + \\frac{14}{8}"), vertical,
-                              std::string("\\begin{array}{r} 23 \\\\ + 45 \\\\ \\hline 68 \\end{array}"), std::string("\\begin{array}{r} 11 \\\\ + 23 \\\\ + 45 \\\\ \\hline \\end{array}")})
+                              std::string("\\begin{array}{r} 23 \\\\ + 45 \\\\ \\hline 68 \\end{array}"), std::string("\\begin{array}{r} 11 \\\\ + 23 \\\\ + 45 \\\\ \\hline \\end{array}"),
+                              std::string("2\\frac{3}{4} + 1\\frac{1}{4} = \\square"), std::string("\\frac{3}{4} \\bigcirc \\frac{2}{3}"),
+                              std::string("0.45 < 0.5"), std::string("4 \\times 6 > 20"), std::string("608 + 391 \\approx 1000")})
         same("editing nothing changes nothing", type(latex, {}), latex);
 
     const std::string sum = "12 + 3 = 15";
@@ -136,6 +138,17 @@ static void editing() {
     same("an answer", type(vertical, {"6", "8"}), "\\begin{array}{r} 23 \\\\ + 45 \\\\ \\hline 68 \\end{array}");
     same("vertical, another operator", type(vertical, {"−"}, 1, 0), "\\begin{array}{r} 23 \\\\ - 45 \\\\ \\hline \\end{array}");
     same("vertical has no fractions", type(vertical, {"fraction", "="}), vertical);
+    same("vertical has no comparisons", type(vertical, {"<", ">", "≈"}), vertical);
+
+    const std::string circle = "\\frac{3}{4} \\bigcirc \\frac{2}{3}";
+    same("fill the circle", type(circle, {"<"}, 0, 1), "\\frac{3}{4} < \\frac{2}{3}");
+    same("fill the circle with the other sign", type(circle, {">"}, 0, 1), "\\frac{3}{4} > \\frac{2}{3}");
+    same("a typed comparison", type("0.45", {"<", "0", ".", "5"}), "0.45 < 0.5");
+    same("not in a fraction", type("1 +", {"fraction", "2", "<", "≈"}), "1 + \\frac{2}{\\square}");
+    same("estimation", type("608 + 391", {"≈", "1", "0", "0", "0"}), "608 + 391 \\approx 1000");
+    same("a mixed number", type("", {"2", "fraction", "3", "right", "4"}), "2\\frac{3}{4}");
+    same("change its whole number", type("2\\frac{3}{4} + 1", {"5"}, 0, 0), "5\\frac{3}{4} + 1");
+    same("a number, a sign, a fraction isn't mixed", type("2 \\times", {"fraction", "3", "right", "4"}), "2 \\times \\frac{3}{4}");
 
     Editor e(sum);
     for (Editor::Caret bad : {Editor::Caret{5, -1, false, 0, false}, {-1, -1, false, 0, false}, {0, 0, true, 0, false}, {0, -1, false, 99, false}, {0, -1, false, 0, true}}) e.place(bad);
@@ -147,11 +160,20 @@ static void editing() {
         for (auto& k : {"1", "left", "left", "fraction", "delete", "delete", "right"}) broken.press(k);
         drawing(bad);
     }
+    auto spoken = [](const std::string& latex) {
+        std::string d = drawing(latex);
+        size_t at = d.find("\"spoken\": \"") + 11;
+        return d.substr(at, d.find('"', at) - at);
+    };
+    same("spoken: a mixed number", spoken("2\\frac{3}{4} + 1"), "2 and 3/4 + 1");
+    same("spoken: the circle", spoken("\\frac{3}{4} \\bigcirc \\frac{2}{3}"), "3/4 _ 2/3");
+    same("spoken: ≈", spoken("48 \\approx 50"), "48 ≈ 50");
+    same("drawing: the circle is a sign", drawing("1 \\bigcirc 2").find("[\"1\", \"○\", \"2\"]") != std::string::npos ? "yes" : drawing("1 \\bigcirc 2"), "yes");
     same("drawing", drawing("\\frac{12}{36} = \\frac{\\square}{3}"),
          "{\"vertical\": false, \"width\": 4.86, \"height\": 2.90, \"spoken\": \"12/36 = _/3\", \"rows\": [[{\"top\": [\"1\", \"2\"], \"bottom\": [\"3\", \"6\"]}, \"=\", {\"top\": [], \"bottom\": [\"3\"]}]]}");
     same("state", Editor(vertical).state(),
          "{\"vertical\": true, \"width\": 2.64, \"height\": 4.10, \"spoken\": \"23 + 45 =\", \"rows\": [[\"2\", \"3\"], [\"+\", \"4\", \"5\"], null, []], "
-         "\"latex\": \"\\\\begin{array}{r} 23 \\\\\\\\ + 45 \\\\\\\\ \\\\hline \\\\end{array}\", \"off\": [\"=\", \"fraction\"], \"row\": 3, \"fraction\": -1, \"bottom\": false, \"index\": 0, \"selected\": false}");
+         "\"latex\": \"\\\\begin{array}{r} 23 \\\\\\\\ + 45 \\\\\\\\ \\\\hline \\\\end{array}\", \"off\": [\"=\", \"≈\", \"<\", \">\", \"fraction\"], \"row\": 3, \"fraction\": -1, \"bottom\": false, \"index\": 0, \"selected\": false}");
 }
 
 int main() {

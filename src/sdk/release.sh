@@ -14,8 +14,9 @@ echo "Building and running the benchmark..."
 uvx cmake --build build -j 4 >/dev/null
 table=$(python3 src/vision_pipeline/tools/benchmark.py --markdown)   # compared with the last release
 python3 src/vision_pipeline/tools/benchmark.py --release "$v" >/dev/null
-
 npm pkg set "version=$v"
+python3 src/vision_pipeline/tools/benchmark.py --check-release | sed -n '/^Not releasing/,$p'   # CI stops it too
+
 V="$v" TABLE="$table" python3 - <<'PY'
 import datetime, os, re
 from pathlib import Path
@@ -24,7 +25,10 @@ p = Path("CHANGELOG.md"); s = p.read_text()
 start = s.index("## [Unreleased]") + len("## [Unreleased]")
 end = min(i for i in (s.find("\n## [", start), s.find("\n[Unreleased]:", start), len(s)) if i != -1)
 notes = s[start:end].strip()
-section = f"\n\n## [{v}] - {datetime.date.today()}\n\n{notes}\n\n### Benchmark\n\n87 exercises on 15 real photos ([how it's scored](docs/benchmark.md)), compared with the last release:\n\n{table}\n"
+import json
+photos = json.loads(Path("assets/benchmark/answers.json").read_text())["photos"]
+count = f"{sum(len(p['exercises']) for p in photos.values())} exercises on {len(photos)} real photos"
+section = f"\n\n## [{v}] - {datetime.date.today()}\n\n{notes}\n\n### Benchmark\n\n{count} ([how it's scored](docs/benchmark.md)), compared with the last release:\n\n{table}\n"
 s = s[:start] + section + s[end:]
 repo = "https://github.com/yuvalrubinil/msm-ocr"
 s = re.sub(r"^\[Unreleased\]: .*$", f"[Unreleased]: {repo}/compare/v{v}...HEAD\n[{v}]: {repo}/releases/tag/v{v}", s, count=1, flags=re.M)

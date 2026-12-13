@@ -17,7 +17,8 @@ The result is a black and white picture of only the ink.
 1. **Find:** ink that touches is one piece.
 2. **Fix:** cut long lines loose from digits, separate blurry neighbors, join broken strokes.
 3. **Recognize the easy ones by shape:** `−`, `=`, `÷`, `:`, dots, commas and long lines. The CNN never sees these.
-4. **Throw away** specks, frames and drawings.
+   Two wavy strokes, one above the other, aren't `=` but `≈`: they stay one glyph, for the CNN. A stroke is wavy if it strays from a smooth curve by more than 1.5% of its width.
+4. **Throw away** specks, frames and drawings. A small printed box (□) isn't a frame: it stays one glyph.
 
 Everything else is called a *glyph*. It's scaled to a 32×32 image and goes to the [CNN](cnn.md).
 

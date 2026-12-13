@@ -1,10 +1,17 @@
 # On main, when package.json has a version that isn't on npm yet: run every check on this commit, on every platform,
 # and only if all of them pass, publish it to npm, tag it, and make the GitHub Release.
+# The benchmark must not be worse than the last release. To release anyway, run this workflow by hand on main with allow-worse.
 # npm trusts this workflow (trusted publishing), so no token is stored anywhere.
 name: Release
 on:
   push:
     branches: [main]
+  workflow_dispatch:
+    inputs:
+      allow-worse:
+        description: Release even if the benchmark is worse than the last release
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -23,6 +30,7 @@ jobs:
         with: { fetch-depth: 0 }
       - id: version
         run: |
+          [ "$GITHUB_REF" = refs/heads/main ] || { echo "::error::Releases are made from main only"; exit 1; }
           v=$(node -p 'require("./package.json").version')
           echo "version=$v" >> "$GITHUB_OUTPUT"
           if npm view "msm-ocr@$v" version >/dev/null 2>&1; then
@@ -46,6 +54,9 @@ jobs:
     needs: new-version
     if: needs.new-version.outputs.new == 'true'
     uses: ./.github/workflows/benchmark.yml
+    with:
+      release: true
+      allow-worse: ${{ inputs.allow-worse || false }}
   android:
     needs: new-version
     if: needs.new-version.outputs.new == 'true'

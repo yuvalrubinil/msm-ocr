@@ -63,9 +63,9 @@ internal class Editor(latex: String) : RememberObserver {
 
 private val Keys = listOf(
     listOf("7", "8", "9", "÷", "delete"),
-    listOf("4", "5", "6", "×", "fraction"),
-    listOf("1", "2", "3", "−", "blank"),
-    listOf("0", ". =", "( )", "+", "left right"),
+    listOf("4", "5", "6", "×", "fraction blank"),
+    listOf("1", "2", "3", "−", "< >"),
+    listOf("0 .", "= ≈", "( )", "+", "left right"),
 )
 
 /** Tap a symbol, then press a key. */

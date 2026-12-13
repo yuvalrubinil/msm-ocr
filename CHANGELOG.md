@@ -4,6 +4,31 @@ What changed in each version, for app developers. The format is [Keep a Changelo
 
 ## [Unreleased]
 
+### Added
+
+- **Mixed numbers:** `2¾ + 1¼ =` is read as `2\frac{3}{4} + 1\frac{1}{4} =`.
+- **Comparisons:** `0.45 < 0.5`, `4 \times 6 > 20`. An empty circle or box between the two sides, for the child's answer, is `\bigcirc`: `\frac{3}{4} \bigcirc \frac{2}{3}`.
+- **Estimation:** `608 + 391 \approx 1000`, and rounding: `\square \approx 0.43`, `\frac{7}{9} \approx \square`.
+- The keypad has `< >` and `≈` keys. Tap an empty circle, then press `<`, `>` or `=` to fill it.
+- `Latex` and `MathExercise` draw `\bigcirc` as a circle and `\approx` as `≈`. Screen readers say a mixed number as "2 and 3/4".
+
+### Changed
+
+- A new model, which also knows `<`, `>` and `≈`. It learned from more real handwriting too (MathWriting), and is right on 97.5% of test symbols (was 95.9%).
+- The keypad: `fraction` and `blank` share a key, and so do `0 .` and `= ≈`.
+- If your app reads the LaTeX itself: expect `\bigcirc`, `<`, `>`, `\approx`, and a number right before `\frac` with no space (a mixed number).
+
+### Fixed
+
+- Fractions on a page with a big or small title: the numerator and denominator are no longer too far from the bar.
+- A minus right before a fraction is no longer read as a blank: `1 − 3/8 =`.
+- A box touching its fraction bar is a missing numerator: `□/6`.
+- The flag at the top of a handwritten `1` is no longer read as a decimal point.
+
+### Known limitations
+
+- Handwriting: a digit written over another, such as a corrected `2`, may be skipped. On the benchmark, 3 handwritten exercises that 0.2.0 read are now read only partly.
+
 ## [0.2.0] - 2026-12-12
 
 ### Added

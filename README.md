@@ -22,7 +22,7 @@ A ready-made scanner for your app, for Kotlin, Swift and React Native.
 <img src="docs/images/fix.png" width="235" alt="A keypad to fix the exercise"> &nbsp;
 <img src="docs/images/confirm.png" width="235" alt="The list of scanned exercises">
 
-**Scan** &nbsp;→&nbsp; **Fix** &nbsp;→&nbsp; **Confirm**
+**Scan** &nbsp;→&nbsp; **Check** &nbsp;→&nbsp; **Confirm**
 
 </div>
 
@@ -32,7 +32,7 @@ A ready-made scanner for your app, for Kotlin, Swift and React Native.
 - **Private:** reads everything on the phone. No server, no account, no internet.
 - **Ready-made:** the camera, the editor and the list are included, in light and dark mode. You write a few lines.
 - **Forgiving:** users can fix a wrong digit before your app gets it.
-- **Print and handwriting:** `+ − × ÷`, brackets, fractions, decimals, missing numbers (`6 × ? = 42`), vertical exercises and long division.
+- **Print and handwriting:** `+ − × ÷`, brackets, fractions, mixed numbers, decimals, missing numbers (`6 × ? = 42`), comparisons (`3/4 ○ 2/3`), estimation (`608 + 391 ≈ 1000`), vertical exercises and long division.
 
 ## Quick start
 
@@ -77,13 +77,13 @@ LaTeX is a standard way to write math as text. To show it as math, use our `Late
 
 ## Guides
 
-msm-ocr isn't on npm or Maven yet. Each guide shows how to add it from this repo.
+React Native: `npm install msm-ocr`. Kotlin: the Android library is in each [GitHub Release](https://github.com/yuvalrubinil/msm-ocr/releases), not on Maven yet. Each guide has the steps.
 
 | Platform | Needs | Status |
 |---|---|---|
 | [Android, Kotlin](src/sdk/android/README.md) | Android 7+, 64-bit phone | Works |
 | [React Native](src/sdk/react-native/README.md) | New Architecture, and the same phones | Works on Android, iOS in preview |
-| [iOS, Swift](src/sdk/ios/README.md) | iOS 15+ | Preview: written, not yet built on a Mac |
+| [iOS, Swift](src/sdk/ios/README.md) | iOS 15+ | Preview: built and tested in the simulator, not yet on an iPhone |
 
 ## How it works
 
@@ -94,7 +94,7 @@ photo  →  cv                →  cnn              →  to_json            → 
 
 [Read more](docs/how_it_works.md): [cv](docs/cv.md), [cnn](docs/cnn.md), [the dataset](docs/dataset.md), [to_json](docs/to_json.md), the [SDK](docs/sdk.md) and [the benchmark](docs/benchmark.md), a page each.
 
-**Good to know:** msm-ocr reads what's written, and doesn't check the answers. It doesn't read mixed numbers, `<` `>`, powers, percent, letters or word problems yet: see the [roadmap](docs/roadmap.md).
+**Good to know:** msm-ocr reads what's written, and doesn't check the answers. It doesn't read remainders, powers, percent, negative numbers, letters or word problems yet: see the [roadmap](docs/roadmap.md).
 
 ## Development
 
@@ -125,7 +125,7 @@ uvx cmake -S src/sdk/shared -B build/shared && uvx cmake --build build/shared &&
 node --test src/sdk/react-native/tests/latex.test.ts
 ```
 
-CI runs all of this on every push, and fails if an exercise in the [benchmark](docs/benchmark.md) that was read right isn't any more.
+CI runs all of this on every push, and fails if an exercise in the [benchmark](docs/benchmark.md) that was read right isn't any more. A release also stops if the benchmark is worse than the last release, unless you release by hand anyway.
 
 To publish a version: [releasing](docs/releasing.md).
 
@@ -138,13 +138,15 @@ To publish a version: [releasing](docs/releasing.md).
 
 ```sh
 cd src/vision_pipeline/cnn
-uv run python dataset/generate_dataset.py --count 10000   # downloads its sources the first time
-uv run python training/train.py --name mine
+uv run python dataset/generate_dataset.py --count 20000 --clean   # downloads its sources the first time; --clean replaces old pages
+uv run python training/train.py --name mine --images 60000 --rounds 60
 uv run python training/evaluate.py ../../../assets/models/mine/best.pt
-uv run --group export python training/export.py ../../../assets/models/mine/best.pt   # replaces assets/model
+uv run python training/compare.py cnn16-v8 mine       # against the current model, on the test split and the benchmark
+uv run python training/shortfall.py mine cnn16-v8     # pictures of what it reads worse
+cp ../../../assets/models/mine/ncnn/symbols.* ../../../assets/model/
 ```
 
-If the classes changed, update `kClasses` in `src/vision_pipeline/cnn/net.h` too. More in [the dataset](docs/dataset.md) and [cnn](docs/cnn.md).
+If the classes changed, update `kClasses` and `kClassCount` in `src/vision_pipeline/cnn/net.h` too. Every step: [training a new model](docs/training.md). More in [the dataset](docs/dataset.md) and [cnn](docs/cnn.md).
 
 </details>
 

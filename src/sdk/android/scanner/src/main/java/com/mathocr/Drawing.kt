@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
@@ -54,6 +55,7 @@ internal sealed interface Symbol {
     data class Sign(val text: String) : Symbol {
         val isNumber = text[0].isDigit() || text == "."
         val isBracket = text == "(" || text == ")"
+        val isCircle = text == "○" // the gap for a < or >
     }
     data object Blank : Symbol
     data class Fraction(val top: List<Symbol>, val bottom: List<Symbol>) : Symbol
@@ -139,7 +141,7 @@ private fun Field(symbols: List<Symbol>, at: Caret, vertical: Boolean, em: Dp, c
             Box(tap, Alignment.Center) {
                 when (symbol) {
                     is Symbol.Blank -> BlankBox(em, ink)
-                    is Symbol.Sign -> Sign(symbol, em, ink)
+                    is Symbol.Sign -> if (symbol.isCircle) BlankCircle(em, ink) else Sign(symbol, em, ink)
                     is Symbol.Fraction -> Column(Modifier.padding(horizontal = em * .2f).width(IntrinsicSize.Max), horizontalAlignment = Alignment.CenterHorizontally) {
                         Field(symbol.top, Caret(at.row, i, false), vertical, em, ink, editing)
                         Line(em, ink)
@@ -166,6 +168,10 @@ private fun Sign(symbol: Symbol.Sign, em: Dp, color: Color) {
 @Composable
 private fun BlankBox(em: Dp, color: Color) =
     Spacer(Modifier.padding(horizontal = em * .1f).size(em * .75f).border(em * .05f, color, RoundedCornerShape(em * .12f)))
+
+@Composable
+private fun BlankCircle(em: Dp, color: Color) =
+    Spacer(Modifier.padding(horizontal = em * .1f).size(em * .8f).border(em * .05f, color, CircleShape))
 
 private fun Modifier.dashed(color: Color) = drawBehind {
     val dash = 4.dp.toPx()

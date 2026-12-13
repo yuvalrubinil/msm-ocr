@@ -43,6 +43,8 @@ On GitHub → **Actions** → **Release**. When it's green ✅, `0.2.0` is on np
 
 If anything is red ❌, nothing was published: fix it on `dev`, push, and do step 5 again.
 
+**If the benchmark is worse than the last release,** the release stops. `npm run release` warns you first. To release anyway: on GitHub → **Actions** → **Release** → **Run workflow** → branch `main` → tick **allow-worse** → **Run workflow**.
+
 ## Version numbers
 
 - `0.2.0-rc.1`: a try-out, for `npm install msm-ocr@next`

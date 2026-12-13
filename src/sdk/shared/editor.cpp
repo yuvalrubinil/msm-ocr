@@ -7,13 +7,17 @@ namespace mathocr {
 
 namespace {
 
-const std::pair<const char*, const char*> kSigns[] = {{"\\times", "×"}, {"\\div", "÷"}, {"-", "−"}};  // in LaTeX, on the screen
-const char* kKeys[] = {"0", "1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "+", "−", "×", "÷", "=", "(", ")", "blank", "fraction", "delete", "left", "right"};
+// In LaTeX, on the screen. ○ is the gap for a < or >, drawn as a circle.
+const std::pair<const char*, const char*> kSigns[] = {{"\\times", "×"}, {"\\div", "÷"}, {"-", "−"}, {"\\approx", "≈"}, {"\\bigcirc", "○"}};
+const char* kKeys[] = {"0", "1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "+", "−", "×", "÷", "=", "≈", "<", ">", "(", ")", "blank", "fraction", "delete", "left", "right"};
 const double kLine = 1.3;  // line height
 
 bool isNumber(char c) { return (c >= '0' && c <= '9') || c == '.'; }
 bool isNumber(const Item& i) { return i.type == Item::Sign && isNumber(i.text[0]); }
 bool isBracket(const Item& i) { return i.type == Item::Sign && (i.text == "(" || i.text == ")"); }
+bool isCircle(const Item& i) { return i.type == Item::Sign && i.text == "○"; }
+// A mixed number, 2¾: a fraction right after a number, with nothing between.
+bool isMixed(const std::vector<Item>& items, size_t i) { return i > 0 && items[i].type == Item::Fraction && isNumber(items[i - 1]); }
 
 std::vector<std::string> tokens(const std::string& s) {
     std::vector<std::string> out;
@@ -72,7 +76,7 @@ std::string line(const std::vector<Item>& items) {
     std::string out;
     for (size_t i = 0; i < items.size(); i++) {
         const Item& m = items[i];
-        if (i > 0 && !(isNumber(m) && isNumber(items[i - 1]))) out += ' ';
+        if (i > 0 && !(isNumber(m) && isNumber(items[i - 1])) && !isMixed(items, i)) out += ' ';
         if (m.type == Item::Blank) out += "\\square";
         else if (m.type == Item::Fraction) out += "\\frac{" + (m.top.empty() ? "\\square" : line(m.top)) + "}{" + (m.bottom.empty() ? "\\square" : line(m.bottom)) + "}";
         else {
@@ -87,7 +91,7 @@ std::string line(const std::vector<Item>& items) {
 
 double width(const std::vector<Item>& items) {
     double w = .2;
-    for (const Item& i : items) w += i.type == Item::Blank ? 1 : i.type == Item::Fraction ? std::max({.8, width(i.top), width(i.bottom)}) + .6 : isNumber(i) ? .62 : isBracket(i) ? .5 : 1.2;
+    for (const Item& i : items) w += i.type == Item::Blank || isCircle(i) ? 1 : i.type == Item::Fraction ? std::max({.8, width(i.top), width(i.bottom)}) + .6 : isNumber(i) ? .62 : isBracket(i) ? .5 : 1.2;
     return w;
 }
 
@@ -95,9 +99,10 @@ std::string speak(const std::vector<Item>& items) {
     std::string out;
     for (size_t i = 0; i < items.size(); i++) {
         const Item& m = items[i];
-        if (i > 0 && !(isNumber(m) && isNumber(items[i - 1]))) out += ' ';
+        if (isMixed(items, i)) out += " and ";
+        else if (i > 0 && !(isNumber(m) && isNumber(items[i - 1]))) out += ' ';
         auto part = [](const std::vector<Item>& p) { return p.empty() ? std::string("_") : speak(p); };
-        out += m.type == Item::Blank ? "_" : m.type == Item::Fraction ? part(m.top) + "/" + part(m.bottom) : m.text;
+        out += m.type == Item::Blank || isCircle(m) ? "_" : m.type == Item::Fraction ? part(m.top) + "/" + part(m.bottom) : m.text;
     }
     return out;
 }
@@ -193,11 +198,11 @@ std::vector<Item>& Editor::field() {
     return caret.fraction < 0 ? row : caret.bottom ? row[caret.fraction].bottom : row[caret.fraction].top;
 }
 
-// Fractions hold only numbers (no signs or brackets), and a vertical exercise has no fractions or "=".
+// Fractions hold only numbers (no signs or brackets), and a vertical exercise has no fractions, "=", "≈", "<" or ">".
 bool Editor::canPress(const std::string& key) const {
     if (std::find(std::begin(kKeys), std::end(kKeys), key) == std::end(kKeys)) return false;
     bool inFraction = caret.fraction >= 0;
-    if (key == "fraction" || key == "=") return !sum.vertical && !inFraction;
+    if (key == "fraction" || key == "=" || key == "≈" || key == "<" || key == ">") return !sum.vertical && !inFraction;
     return !(inFraction && (key == "+" || key == "−" || key == "×" || key == "÷" || key == "(" || key == ")"));
 }
 

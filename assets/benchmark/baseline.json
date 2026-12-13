@@ -21,7 +21,7 @@
  ],
  "hand-4.jpeg": [
   "right",
-  "right"
+  "partly"
  ],
  "hand-5.jpeg": [
   "right",
@@ -32,12 +32,12 @@
   "partly"
  ],
  "hand-6.jpeg": [
-  "right",
+  "partly",
   "right"
  ],
  "hand-7.jpeg": [
   "right",
-  "partly"
+  "missed"
  ],
  "hand-8.jpeg": [
   "right",
@@ -47,6 +47,13 @@
  "hand-9.jpeg": [
   "right",
   "partly"
+ ],
+ "hand-mixed-compare.jpg": [
+  "right",
+  "partly",
+  "right",
+  "right",
+  "right"
  ],
  "print-brackets.jpg": [
   "right",
@@ -66,15 +73,142 @@
   "right",
   "right"
  ],
- "print-equal-fractions.png": [
-  "partly",
+ "print-compare-boxes.png": [
   "right",
-  "partly",
-  "partly",
+  "right",
+  "right",
+  "right",
+  "right",
+  "right",
+  "right",
+  "right",
+  "right",
+  "right",
+  "right",
+  "right",
+  "right",
+  "right",
+  "right",
+  "right",
+  "right",
+  "right",
+  "right",
+  "right",
+  "right",
+  "right",
+  "right",
+  "right",
+  "right",
+  "right",
+  "right",
+  "right",
+  "right",
+  "missed",
+  "right",
+  "right",
+  "right",
+  "right",
+  "right",
+  "right",
+  "right",
+  "right",
+  "right",
+  "right",
+  "right",
+  "right",
+  "right",
+  "right",
+  "right",
+  "right",
+  "right",
+  "right",
+  "right",
+  "right"
+ ],
+ "print-compare-circles.jpeg": [
+  "right",
+  "right",
+  "right",
+  "right",
+  "right"
+ ],
+ "print-equal-fractions.png": [
+  "right",
+  "right",
+  "right",
+  "right",
+  "right",
+  "right",
+  "right"
+ ],
+ "print-estimate-fractions.png": [
+  "right",
+  "right",
+  "right",
+  "right",
+  "right",
+  "right",
+  "right"
+ ],
+ "print-fraction-addition.png": [
+  "right",
+  "right",
+  "right",
+  "right",
+  "right",
+  "right",
+  "right",
+  "right",
+  "right",
+  "right",
+  "right",
+  "right",
+  "right",
+  "right",
+  "right",
+  "right",
+  "right",
+  "right",
   "right",
   "right",
   "right",
   "partly"
+ ],
+ "print-mixed-addition.png": [
+  "right",
+  "right",
+  "right",
+  "right",
+  "right",
+  "right",
+  "right",
+  "right",
+  "right",
+  "right"
+ ],
+ "print-mixed-division.png": [
+  "right",
+  "right",
+  "right",
+  "right",
+  "right",
+  "right",
+  "right",
+  "right",
+  "right",
+  "right"
+ ],
+ "print-mixed-subtraction.png": [
+  "right",
+  "right",
+  "right",
+  "right",
+  "right",
+  "right",
+  "right",
+  "right",
+  "partly",
+  "right"
  ],
  "print-order-of-operations.jpg": [
   "tap",
@@ -92,7 +226,7 @@
   "missed",
   "missed",
   "missed",
-  "missed"
+  "partly"
  ],
  "print-vertical-grade5.jpeg": [
   "right",

@@ -31,9 +31,9 @@ struct EditorPad: View {
 
     private static let keys = [
         ["7", "8", "9", "÷", "delete"],
-        ["4", "5", "6", "×", "fraction"],
-        ["1", "2", "3", "−", "blank"],
-        ["0", ". =", "( )", "+", "left right"],
+        ["4", "5", "6", "×", "fraction blank"],
+        ["1", "2", "3", "−", "< >"],
+        ["0 .", "= ≈", "( )", "+", "left right"],
     ]
 
     var body: some View {

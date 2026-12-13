@@ -31,6 +31,11 @@ EMNIST = Download("emnist/gzip.zip", "https://biometrics.nist.gov/cs_links/EMNIS
 HASY = Download("hasy/HASYv2.tar.bz2", "https://zenodo.org/records/259444/files/HASYv2.tar.bz2",
                 "7c3ffe709e8c2b83f6ab7d8afc79f7b5f46421657981b1752d22a0ed0052aa2d")
 
+# MathWriting, handwritten math expressions as pen strokes, by Google; we use digits and + × ÷ / ( ) < > ≈ ?.
+# https://github.com/google-research/mathwriting. License: CC BY-NC-SA 4.0, non-commercial only (see docs/dataset.md).
+MATHWRITING = Download("mathwriting/mathwriting-2024.tgz", "https://storage.googleapis.com/mathwriting_data/mathwriting-2024.tgz",
+                       "f1977f120b0efa8abf715ac544b0596b213b099133da99b5e64f946730929269")
+
 # Google Fonts, pinned to one commit. License: OFL.
 _GOOGLE = "https://raw.githubusercontent.com/google/fonts/0971bed9ebd93c249db44ee5a31ec097da47fe24/ofl"
 
@@ -101,7 +106,7 @@ PRINT_FONTS = [
              "ee265c1c9728be9491c7f0d7fcdcb2f97bc35040a6dc1f9815265cee333e155b"),
 ]
 
-ALL = [EMNIST, HASY, *HAND_FONTS, *PRINT_FONTS]
+ALL = [EMNIST, HASY, MATHWRITING, *HAND_FONTS, *PRINT_FONTS]
 
 
 def path(d, root=None):

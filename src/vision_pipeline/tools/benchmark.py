@@ -4,6 +4,7 @@
     python3 src/vision_pipeline/tools/benchmark.py --all      also list the ones read right
     python3 src/vision_pipeline/tools/benchmark.py --check    fail if an exercise that was right isn't any more (CI)
     python3 src/vision_pipeline/tools/benchmark.py --save     accept the result as the new baseline for --check
+    python3 src/vision_pipeline/tools/benchmark.py --check-release   fail if anything is worse than the last release (CI, at a release)
     python3 src/vision_pipeline/tools/benchmark.py --release 0.1.0   a release: keep its results, and add its table to docs/benchmark.md
     python3 src/vision_pipeline/tools/benchmark.py --markdown        the table as Markdown, for release notes
 
@@ -82,6 +83,12 @@ def types_of(exercise, kind):
         found.append("power")
     if re.match(r"\s*-|.*\( -", latex):
         found.append("negative number")
+    if re.search(r"\d\\frac", latex):
+        found.append("mixed number")
+    if re.search(r"<|>|\\bigcirc", latex):
+        found.append("comparison")
+    if "\\approx" in latex:
+        found.append("estimation")
     if "\\square" in latex:
         found.append("blank")
     if layout == "horizontal" and len(re.findall(r"\\times|\\div| \+ | - ", latex)) >= 2:
@@ -169,6 +176,26 @@ def compare(results, against, truth):
     return better, worse
 
 
+def score_drops(scores, against, truth):
+    """Exercises read partly right both times, but less right now than in `against`, a {photo: [score]}."""
+    drops = []
+    for name, now in scores.items():
+        old = against.get(name, [])
+        for i, (s, o) in enumerate(zip(now, old)):
+            if s < o - .005:
+                drops.append(f"{name}: {truth[name]['exercises'][i]['latex']}  scored {o:.2f}, now {s:.2f}")
+    return drops
+
+
+def worse_than(release, results, scores, extras, truth):
+    """Anything worse than in `release`: an exercise, a score, or more extra exercises on the photos it had."""
+    _, worse = compare(results, release["exercises"], truth)
+    seen = {w.split("  was")[0] for w in worse}
+    drops = [d for d in score_drops(scores, release.get("scores", {}), truth) if d.split("  scored")[0] not in seen]
+    extra = sum(extras[n] for n in release["exercises"] if n in extras)  # a new photo may bring its own
+    return worse + drops + ([f"extra exercises on the same photos: {release['extra']}, now {extra}"] if extra > release["extra"] else [])
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--build", type=Path, default=ROOT / "build")
@@ -176,6 +203,8 @@ def main():
     ap.add_argument("--all", action="store_true", help="also list the exercises read right")
     ap.add_argument("--check", action="store_true", help="fail if an exercise got worse than the baseline")
     ap.add_argument("--save", action="store_true", help="make this the baseline for --check")
+    ap.add_argument("--check-release", action="store_true",
+                    help="fail if anything is worse than the last release: an exercise, a score, or more extra exercises")
     ap.add_argument("--release", metavar="VERSION", help="keep this as a release, and add its table to docs/benchmark.md")
     ap.add_argument("--markdown", action="store_true", help="print only the table, as Markdown")
     a = ap.parse_args()
@@ -189,11 +218,12 @@ def main():
     baseline = json.loads(baseline_file.read_text()) if baseline_file.exists() else {}
 
     types = defaultdict(lambda: defaultdict(float))
-    results, extra_total, report = {}, 0, []
+    results, scores, extras, extra_total, report = {}, {}, {}, 0, []
     for name, got in zip(names, docs, strict=True):
         photo = truth[name]
         result, extra = score(photo["exercises"], got)
         results[name], extra_total = [r[0] for r in result], extra_total + extra
+        scores[name], extras[name] = [round(r[1], 3) for r in result], extra
         lines = []
         for want, (status, s, latex) in zip(photo["exercises"], result):
             for t in ["all", *types_of(want, photo["kind"])]:
@@ -232,7 +262,7 @@ def main():
     if a.release:
         model = hashlib.sha256((a.model / "symbols.bin").read_bytes()).hexdigest()[:8]
         snapshot = {"version": a.release, "date": str(datetime.date.today()), "commit": version(), "model": model,
-                    "extra": extra_total, "types": types, "exercises": results}
+                    "extra": extra_total, "types": types, "exercises": results, "scores": scores}
         RELEASES.write_text(json.dumps(releases + [snapshot], indent=1, ensure_ascii=False) + "\n")
         section = (f"\n### {a.release}\n\n{snapshot['date']}, commit `{snapshot['commit']}`, model `{model}`. "
                    + (f"Changes are since {last['version']}, in percentage points." if last else "The first one.")
@@ -240,7 +270,19 @@ def main():
                    + change(extra_total, last and last["extra"], True, False) + ".\n")
         HISTORY.write_text(HISTORY.read_text().rstrip("\n") + "\n" + section)
         print(f"kept {a.release} in {RELEASES.relative_to(ROOT)}, and its table in {HISTORY.relative_to(ROOT)}")
-    if a.check and regressions:
+    behind = []
+    if a.check_release:
+        # The release before this one: by the time CI runs, `npm run release` has kept this one's results too.
+        now = json.loads((ROOT / "package.json").read_text())["version"]
+        before = [r for r in releases if r["version"] != now]
+        if before:
+            behind, against = worse_than(before[-1], results, scores, extras, truth), before[-1]["version"]
+            if behind:
+                print(paint(f"\nNot releasing {now}: worse than {against}:", False) + "\n  " + "\n  ".join(behind)
+                      + "\nFix it, or release anyway: see docs/releasing.md")
+            else:
+                print(f"\nnot worse than {against}: ok to release {now}")
+    if (a.check and regressions) or behind:
         sys.exit(1)
 
 

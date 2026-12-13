@@ -10,7 +10,10 @@ It looks for these, in this order. A symbol that was used isn't used again.
 
 1. **Long division:** a line whose right end meets a vertical bar.
 2. **Vertical:** a line with two rows of numbers and a `+ − × ÷` above it. What's under the line is the answer.
-3. **Horizontal:** symbols in a row that make an exercise, such as `17 + 4 = 21`, `? = 23 × 4` or `2 × (4 + 9) =`. A short line with a number above or below is a fraction. A `?`, a box or a line next to `=` or an operator is a blank. A bracket without a partner, right against a digit, is a 1.
+3. **Horizontal:** symbols in a row that make an exercise, such as `17 + 4 = 21`, `? = 23 × 4` or `2 × (4 + 9) =`. A short line with a number above or below is a fraction, and a box joined to the bar under it is a blank numerator; how close the number must be goes by its own height too, so small text elsewhere on the page doesn't matter. A `?`, a box or a line next to `=` or an operator is a blank. So is something the CNN couldn't name, standing where a blank goes: an unusual `?`, or a crossed-out answer. A bracket without a partner, right against a digit, is a 1. A dot touching the top of a digit is part of it, such as the flag of a handwritten 1 that came apart, not a decimal point.
+   - **Mixed numbers:** a number just left of a fraction, level with its bar, and 1.15 to 3.2 times as tall as the fraction's digits.
+   - **Comparisons:** two sides with `<`, `>` or a gap between them, and no `=`. A round `0`, a `?` or a box alone in the gap, with room on both sides, is the empty circle.
+   - **Estimation:** `≈` works like `=`. It also allows rounding, with nothing to calculate: `___ ≈ 0.43`, `7/9 ≈ ___`.
 
 Whatever is left is dropped: words, page numbers, labels such as `3.`
 
@@ -35,9 +38,13 @@ LaTeX is a standard way to write math as text:
 | 6 × ? = 42 | `6 \times \square = 42` |
 | 2 × (4 + 9) = | `2 \times ( 4 + 9 ) =` |
 | 12/36 = ?/3, as fractions | `\frac{12}{36} = \frac{\square}{3}` |
+| 2¾ + 1¼ = | `2\frac{3}{4} + 1\frac{1}{4} =` |
+| 3/4 ○ 2/3 | `\frac{3}{4} \bigcirc \frac{2}{3}` |
+| 0.45 < 0.5 | `0.45 < 0.5` |
+| 608 + 391 ≈ 1000 | `608 + 391 \approx 1000` |
 | 23 + 45, one above the other | `\begin{array}{r} 23 \\ + 45 \\ \hline \end{array}` |
 
-`\square` is a blank. The app's user never sees LaTeX: the SDK draws it as math.
+`\square` is a blank: a missing number. `\bigcirc` is a missing `<`, `>` or `=`. The app's user never sees LaTeX: the SDK draws it as math.
 
 ## Try it
 

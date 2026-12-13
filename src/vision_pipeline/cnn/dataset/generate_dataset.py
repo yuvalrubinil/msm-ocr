@@ -1,6 +1,6 @@
 """Generate the dataset: fake worksheet photos with labels, in assets/dataset/synthetic/{train,val,test}/ (not in git).
 
-Build the C++ code first. The sources (EMNIST, HASYv2 and fonts) are downloaded the first time, into
+Build the C++ code first. The sources (EMNIST, HASYv2, MathWriting and fonts) are downloaded the first time, into
 assets/dataset/sources/ (see sources.py), and never again.
 
     python generate_dataset.py --count 1000        1000 pages: 800 train, 100 val, 100 test
@@ -12,7 +12,7 @@ assets/dataset/sources/ (see sources.py), and never again.
 Then it cuts the symbols out of the pages into synthetic/crops/, for training the CNN (see make_crops.py).
 
 A page is <id>.jpg and <id>.json (every symbol and exercise with its box).
-The splits never share an EMNIST digit, a HASY writer or a font, so val and test scores are honest.
+The splits never share an EMNIST digit, a HASY writer, a MathWriting ink or a font, so val and test scores are honest.
 """
 import argparse, csv, gzip, hashlib, io, json, tarfile, zipfile
 from collections import defaultdict
@@ -20,8 +20,9 @@ from functools import lru_cache
 from multiprocessing import get_context
 from pathlib import Path
 import cv2, numpy as np
+from fontTools.ttLib import TTFont
 from PIL import Image, ImageDraw, ImageFont
-import make_crops, sources
+import make_crops, mathwriting, sources
 
 HERE = Path(__file__).resolve().parent
 DATA = make_crops.DATA
@@ -29,12 +30,13 @@ OUT = DATA / "synthetic"
 REJECTED = HERE / "EMNIST_rejected.txt"
 SPLITS = ("train", "val", "test")
 DIGITS = "0123456789"
-HASY_DIR = {"+": "plus", "×": "times", "/": "slash"}
+HASY_DIR = {"+": "plus", "×": "times", "/": "slash", "<": "less", ">": "greater", "≈": "approx"}
 # Height relative to a digit, and vertical center (0 = digit top, 1 = digit bottom).
 SIZE = {"+": (.55, .55), "×": (.5, .55), "-": (.08, .55), "=": (.3, .55), "÷": (.5, .55), "·": (.13, .55),
         "/": (1.1, .5), "?": (1.05, .5), ":": (.45, .6), ".": (.13, .97), ",": (.28, 1.05), "(": (1.25, .5), ")": (1.25, .5),
-        "□": (.95, .5)}
-HASY_CLASSES = {"+": "plus", r"\times": "times", "x": "times", "X": "times", r"\ast": "times", "/": "slash"}
+        "□": (.95, .5), "<": (.55, .55), ">": (.55, .55), "≈": (.38, .55), "○": (.95, .5)}
+HASY_CLASSES = {"+": "plus", r"\times": "times", "x": "times", "X": "times", r"\ast": "times", "/": "slash", "<": "less", ">": "greater",
+                r"\approx": "approx"}
 HAND_FONTS = [str(sources.path(d)) for d in sources.HAND_FONTS]
 PRINT_FONTS = [str(sources.path(d)) for d in sources.PRINT_FONTS]
 LABEL_FONT = next(f for f in PRINT_FONTS if f.endswith("/DejaVuSans.ttf"))  # for the review images
@@ -42,7 +44,8 @@ LABEL_FONT = next(f for f in PRINT_FONTS if f.endswith("/DejaVuSans.ttf"))  # fo
 FONTS = {sp: {kind: [f for i, f in enumerate(fonts) if {3: "val", 4: "test"}.get(i % 5, "train") == sp]
               for kind, fonts in (("hand", HAND_FONTS), ("print", PRINT_FONTS))} for sp in SPLITS}
 NORMAL = {"×": "*", "·": "*", "÷": "/", ":": "/"}
-COLORS = {"emnistdigits": (0, 150, 0), "HASY": (220, 120, 0), "synthetic_font": (200, 0, 160), "synthetic_stroke": (30, 60, 230)}  # RGB
+COLORS = {"emnistdigits": (0, 150, 0), "HASY": (220, 120, 0), "mathwriting": (0, 150, 170), "synthetic_font": (200, 0, 160),
+          "synthetic_stroke": (30, 60, 230)}  # RGB
 
 
 # ---------- EMNIST and HASY ----------
@@ -86,6 +89,38 @@ def load_hasy():
             found.append((r["path"], hasy_split(r["user_id"]), HASY_CLASSES[r["latex"]], cv2.imdecode(png, 0)))
     for _, split, name, img in sorted(found, key=lambda f: f[0]):
         SYMBOLS["HASY", split, name].append(img)
+
+
+INKS = {}  # (split, symbol) -> MathWriting symbols, as strokes; see mathwriting.py
+# The part of handwritten symbols taken from MathWriting, where it has them: of the digits not drawn by code, and of the rest.
+MATHWRITING = {"digit": .3, "symbol": .4}
+
+
+def load_mathwriting():
+    INKS.update(mathwriting.load())
+
+
+def from_ink(name, h, pen, r, split):
+    """A MathWriting symbol h px high, drawn with the page's pen; None if there's none of it in this split."""
+    pool = INKS.get((split, name))
+    # A symbol it has few of, such as "?", is taken less often, or those few would be seen over and over: the full share
+    # from 1000 of them in train.
+    if not pool or r.random() > len(INKS.get(("train", name), [])) / 1000:
+        return None
+    strokes = [np.asarray(st, np.float32) for st in pool[r.integers(len(pool))]]
+    k, pad = 4, int(pen * 2 + 6)
+    strokes = [st * h for st in strokes]
+    allp = np.vstack(strokes)
+    lo = allp.min(0)
+    w, hh = (allp.max(0) - lo + 2 * pad).astype(int) + 1
+    m = np.zeros((hh * k, w * k), np.uint8)
+    for st in strokes:
+        q = np.round((st - lo + pad) * k).astype(np.int32)
+        if len(q) == 1 or np.ptp(st, 0).max() < pen * .5:  # a dot
+            cv2.circle(m, tuple(map(int, q.mean(0))), max(2, int(pen * .75 * k)), 255, -1, cv2.LINE_AA)
+        else:
+            cv2.polylines(m, [q], False, 255, max(2, int(pen * k)), cv2.LINE_AA)
+    return crop(cv2.resize(m, (w, hh), interpolation=cv2.INTER_AREA).astype(np.float32) / 255)
 
 
 # ---------- one symbol: an ink mask (float 0..1, tightly cropped) ----------
@@ -185,6 +220,25 @@ def _shape(ch, r, neat=False):
         if r.random() < .3:
             return [([c[0], c[1], c[2]], False), ([c[0], c[3], c[2]], False)]
         return [([*c, (c[0][0] + u(-.04, .1), c[0][1] + u(-.06, .1))], False)]
+    if ch in "<>":   # two arms meeting at a point, sometimes curved
+        tip, spread = u(.4, .6), u(-.08, .08)
+        arms = j((1, spread), (0, tip), (1, 1 + spread))
+        if ch == ">":
+            arms = [(1 - x, y) for x, y in arms]
+        return [(arms, r.random() < .25)]
+    if ch == "≈":   # two waves, one above the other; the top one sometimes shorter
+        amp, gap = u(.07, .14), u(.32, .5)
+
+        def wave(y0, start):
+            xs = np.linspace(start, 1, 7)
+            return [(x, y0 + amp * np.sin((x - start) / (1 - start) * 2 * np.pi + np.pi)) for x in xs]
+        return [(j(*wave(0, u(0, .15) if r.random() < .3 else 0)), True), (j(*wave(gap, 0)), True)]
+    if ch == "○":   # the empty circle of a comparison: round, sometimes a little open or overlapping
+        w, a0 = u(.85, 1.15), u(0, 2 * np.pi)
+        a = np.linspace(a0, a0 + 2 * np.pi + u(-.25, .35), 10)
+        k = 1 + r.normal(0, .04, len(a))
+        pts = [((1 + np.cos(t) * s) * w / 2, (1 + np.sin(t) * s) / 2) for t, s in zip(a, k)]
+        return [(pts if neat else j(*pts), True)]
     if ch in "()":   # part of a circle, sometimes stretched, flattened or leaning
         sweep = np.deg2rad(u(60, 105))
         a = np.linspace(-sweep / 2, sweep / 2, 5) + u(-.12, .12)
@@ -193,15 +247,23 @@ def _shape(ch, r, neat=False):
         if ch == ")":
             xs = -xs
         return [(list(zip(xs - xs.min(), ys)), True)]
-    if ch == "?" and r.random() < .5:   # like a 3 that ends in a stem
-        return [(j((0, u(.05, .15)), (.25, 0), (.5, .15), (u(.2, .35), u(.34, .42)), (u(.35, .5), .5), (u(.2, .35), u(.68, .78))), True),
-                ([(u(.15, .35), .98)], False)]
     if ch == "?":
-        return [([(0, .18), (.25, 0), (.55, .12), (.5, .36), (.25, .52), (.26, .74)], True), ([(u(.2, .32), .98)], False)]
+        if r.random() < .5:   # like a 3 that ends in a stem
+            hook = j((0, u(.05, .15)), (.25, 0), (.5, .15), (u(.2, .35), u(.34, .42)), (u(.35, .5), .5), (u(.2, .35), u(.68, .78)))
+        else:
+            hook = [(0, .18), (.25, 0), (.55, .12), (.5, .36), (.25, .52), (.26, .74)]
+        if not neat:  # children's: the hook taller or squashed, and the dot far below, a dash, or left out
+            stretch = u(.75, 1.05)
+            hook = [(x, y * stretch) for x, y in hook]
+        x, low = hook[-1][0] + u(-.06, .06), hook[-1][1]
+        dot = r.choice(["dot", "far", "dash", "none"], p=[.55, .25, .12, .08]) if not neat else "dot"
+        tail = {"dot": [([(x, .98)], False)], "far": [([(x, min(low + u(.3, .5), 1.25))], False)],
+                "dash": [([(x, .9), (x + u(-.03, .03), 1)], False)], "none": []}[dot]
+        return [(hook, True)] + tail
     raise KeyError(ch)
 
 
-STROKES = set("0123456789+×/-=÷:·.,?()□")
+STROKES = set("0123456789+×/-=÷:·.,?()□<>≈○")
 
 
 def draw_stroke(ch, h, pen, r, neat=False):
@@ -213,6 +275,8 @@ def draw_stroke(ch, h, pen, r, neat=False):
         scale = h * r.uniform(.35, .6)
     elif ch == "=":
         scale = h * r.uniform(.4, .6)
+    elif ch == "≈":
+        scale = h * r.uniform(.5, .75)
     elif ch in ":,":
         scale = h * SIZE[ch][0] * .7
     else:
@@ -266,8 +330,19 @@ def _cap(path):
     return (b[3] - b[1]) / 200
 
 
+@lru_cache(None)
+def _chars(path):
+    """What the font can draw. Anything else would come out as an empty box."""
+    f = TTFont(path, fontNumber=0, lazy=True)
+    chars = set(map(chr, f.getBestCmap() or {}))
+    f.close()
+    return chars
+
+
 def from_font(ch, h, path):
-    """Returns mask and its top relative to the digit top."""
+    """Returns mask and its top relative to the digit top, or None if the font has no such character."""
+    if ch not in _chars(path):
+        return None
     f = _font(path, max(6, int(round(h / _cap(path)))))
     pad = int(h)
     im = Image.new("L", (int(h * 3) + pad, int(h * 4)))
@@ -290,27 +365,44 @@ def slant(m, k):
 
 def make(ch, h, style, r):
     """-> (mask, top offset from digit top, source name)"""
-    if style["kind"] == "font" and ch == "□":  # few fonts have one, so it's drawn
+    if style["kind"] == "font" and ch in "□○":  # few fonts have them, so they're drawn
         m = draw_stroke(ch, h, style["pen"], r, neat=True)
         return m, h * SIZE[ch][1] - m.shape[0] / 2, "synthetic_stroke"
     if style["kind"] == "font":
         res = from_font("x" if ch == "×" and style.get("x") else ch, h, style["font"])
         if res is not None:
             m, top = res
-            if ch in "+×÷=-·":  # fonts place these inconsistently
+            if ch in "+×÷=-·<>≈":  # fonts place these inconsistently
                 top = h * .52 - m.shape[0] / 2
             return m, top, "synthetic_font"
     hh = h * r.uniform(.9, 1.08) if ch in DIGITS else h
     pen = style["pen"] * r.uniform(.9, 1.1)
+    m = None
     if ch in DIGITS:
         if r.random() < style["drawn"].get(ch, 0):
             m, src = draw_stroke(ch, hh, pen, r), "synthetic_stroke"
+        elif r.random() < MATHWRITING["digit"] and (m := from_ink(ch, hh, pen, r, style["split"])) is not None:
+            src = "mathwriting"
         else:
             m, src = from_dataset("emnistdigits", ch, hh, pen, r, style["split"]), "emnistdigits"
-    elif ch in HASY_DIR and r.random() < .5:
+    elif r.random() < MATHWRITING["symbol"] and (m := from_ink(ch, hh * SIZE[ch][0], pen, r, style["split"])) is not None:
+        src = "mathwriting"
+    elif ch in HASY_DIR and r.random() < (.25 if ch in "<>" else .5):  # HASY has few < and >
         m, src = from_dataset("HASY", HASY_DIR[ch], hh * SIZE[ch][0], pen, r, style["split"]), "HASY"
     else:
         m, src = draw_stroke(ch, hh, pen, r), "synthetic_stroke"
+    if ch in DIGITS and r.random() < OVERWRITTEN:
+        # A child's correction: the new digit traced over harder, and part of the old one still showing. Still this digit.
+        under = draw_stroke(str(r.choice([d for d in DIGITS if d != ch])), hh * r.uniform(.85, 1.05), pen * r.uniform(.7, 1), r)
+        hu, wu = under.shape
+        keep = r.choice(["top", "bottom", "left", "right"])  # the part that shows
+        cut = {"top": np.s_[int(hu * r.uniform(.35, .6)):, :], "bottom": np.s_[:int(hu * r.uniform(.4, .65)), :],
+               "left": np.s_[:, int(wu * r.uniform(.35, .6)):], "right": np.s_[:, :int(wu * r.uniform(.4, .65))]}[keep]
+        under[cut] = 0
+        m = overlay(m, m, *r.uniform(-1, 1, 2) * pen * .6)  # traced twice
+        m = overlay(m, under, r.normal(0, .06) * m.shape[1], r.normal(0, .05) * m.shape[0])
+    elif ch in DIGITS and r.random() < CROSSED_OUT:  # crossed out: not a digit any more
+        m, src = overlay(m, scribble(m.shape[1], m.shape[0], pen, r), 0, 0), "reject"
     if style.get("slant"):
         m = slant(m, style["slant"] + r.normal(0, .02))
     if ch in DIGITS:
@@ -318,6 +410,32 @@ def make(ch, h, style, r):
     else:
         top = h * SIZE[ch][1] - m.shape[0] / 2 + r.normal(0, h * .03)
     return m, top, src
+
+
+OVERWRITTEN = .03  # handwritten digits written over another digit, as children correct an answer
+CROSSED_OUT = .01  # handwritten digits scribbled over: a reject
+
+
+def overlay(m, other, dx, dy):
+    """Both masks in one, `other` moved by dx, dy from m's top left. m stays where it was: its top left is kept."""
+    dx, dy = int(round(dx)), int(round(dy))
+    x0, y0 = min(0, dx), min(0, dy)
+    w, h = max(m.shape[1], dx + other.shape[1]) - x0, max(m.shape[0], dy + other.shape[0]) - y0
+    out = np.zeros((h, w), np.float32)
+    out[-y0:-y0 + m.shape[0], -x0:-x0 + m.shape[1]] = m
+    s = np.s_[dy - y0:dy - y0 + other.shape[0], dx - x0:dx - x0 + other.shape[1]]
+    out[s] = np.maximum(out[s], other)
+    return out
+
+
+def scribble(w, h, pen, r):
+    """Back and forth over a w x h box, as when a child crosses out a digit."""
+    k, n = 4, int(r.integers(7, 12))  # dense: a digit with a line or two through it may still be read
+    m = np.zeros((h * k, w * k), np.uint8)
+    xs = np.where(np.arange(n) % 2, r.uniform(.75, 1, n), r.uniform(0, .25, n)) * w
+    ys = np.sort(r.uniform(.05, .95, n)) * h
+    cv2.polylines(m, [np.stack([xs * k, ys * k], 1).astype(np.int32)], False, 255, max(2, int(pen * k)), cv2.LINE_AA)
+    return cv2.resize(m, (w, h), interpolation=cv2.INTER_AREA).astype(np.float32) / 255
 
 
 # ---------- pages ----------
@@ -351,7 +469,7 @@ class Page:
                 s = np.s_[y:y + m.shape[0], x:x + m.shape[1]]
                 self.ink[s] = np.maximum(self.ink[s], m)
                 self.color[s][m > .05] = color
-                self.symbols.append({"char": char, "source": source, "exercise": exercise})
+                self.symbols.append({"char": "reject" if source == "reject" else char, "source": source, "exercise": exercise})
                 self.ids[s][m > .3] = len(self.symbols)
             self.taken.append(box)
             if meta:
@@ -383,7 +501,7 @@ def text(page, chars, x, y, h, style, ex):
             x += h * r.uniform(.25, .45)
             continue
         m, top, src = make(ch, h, style, r)
-        op = ch in "+-×÷·:=/"
+        op = ch in "+-×÷·:=/<>≈"
         gap = h * (.25 if op else .1) * r.uniform(.7, 1.3)
         page.stamp(m, x + (gap if op else 0), y + top, style["color"], ch, src, ex)
         x += m.shape[1] + gap * (2 if op else 1)
@@ -503,8 +621,57 @@ def vertical(page, x, y, h, q, a_style):
     return ({"layout": "vertical", "text": f"{a}{o}{b}={answer or ''}", "operands": [str(a), b], "operators": [o], "answer": answer})
 
 
+APPROX = .07  # this part of the horizontal exercises use ≈: estimation, 608 + 391 ≈ 1000, or rounding, ___ ≈ 0.43
+
+
+def estimate(page, x, y, h, q, a_style):
+    r, ex = page.r, len(page.exercises)
+    answer = None
+    if r.random() < .2:  # a fraction to the nearest whole number: 7/9 ≈ ___
+        n, d = int(r.integers(1, 20)), int(r.integers(2, 16))
+        x = stack(page, n, d, x, y + h * .9, h, q, ex)
+        x = text(page, "≈", x, y + h * .9, h, q, ex) + h * .2
+        answer = str(round(n / d)) if r.random() < .4 else None
+        if answer:
+            text(page, answer, x, y + h * .9, h, a_style, ex)
+        else:
+            page.stamp(bar(h * r.uniform(1.5, 3), q["pen"], r, q["kind"] == "hand"), x, y + h * 1.9, q["color"], "blank", "synthetic_stroke", ex)
+        return {"layout": "horizontal", "text": f"{n}/{d}~{answer or '_'}", "operands": [f"{n}/{d}"], "operators": [], "answer": answer}
+    if r.random() < .5:  # rounding a number or a decimal, the answer on either side
+        v = f"{r.integers(1, 100) / 100:.2f}" if r.random() < .5 else str(int(r.integers(11, 1000)))
+        rounded = str(round(float(v), 1)) if "." in v else str(round(int(v), -1))
+        if r.random() < .5:
+            answer = rounded if r.random() < .4 else None
+            if answer:
+                x = text(page, answer, x, y, h, a_style, ex)
+            else:
+                w = h * r.uniform(1.5, 2.5)
+                page.stamp(bar(w, q["pen"], r, q["kind"] == "hand"), x, y + h, q["color"], "blank", "synthetic_stroke", ex)
+                x += w + h * .2
+            text(page, f"≈{v}", x, y, h, q, ex)
+            return {"layout": "horizontal", "text": f"{answer or '_'}~{v}", "operands": [v], "operators": [], "answer": answer}
+        x = text(page, f"{v}≈", x, y, h, q, ex) + h * .2
+        answer = rounded if r.random() < .5 else None
+        if answer:
+            text(page, answer, x, y, h, a_style, ex)
+        return {"layout": "horizontal", "text": f"{v}~{answer or ''}", "operands": [v], "operators": [], "answer": answer}
+    op = str(r.choice(["+", "-", "×"], p=[.45, .35, .2]))
+    a, b = int(r.integers(11, 1000)), int(r.integers(11, 1000)) if op != "×" else int(r.integers(2, 100))
+    if op == "-":
+        a, b = max(a, b), min(a, b)
+    value = eval(f"{a}{NORMAL.get(op, op)}{b}")
+    x = text(page, f"{a}{op}{b}≈", x, y, h, q, ex) + h * .2
+    if r.random() < .6:
+        answer = str(round(value, -len(str(value)) + 1 if value >= 10 else 0))
+        text(page, answer, x, y, h, a_style, ex)
+    return {"layout": "horizontal", "text": f"{a}{NORMAL.get(op, op)}{b}~{answer or ''}", "operands": [str(a), str(b)],
+            "operators": [NORMAL.get(op, op)], "answer": answer}
+
+
 def horizontal(page, x, y, h, q, a_style):
     r, ex = page.r, len(page.exercises)
+    if r.random() < APPROX:
+        return estimate(page, x, y, h, q, a_style)
     if r.random() < BRACKETS["horizontal"]:
         drawn, written, operands, o, c = bracketed(r)
     else:
@@ -541,24 +708,83 @@ def horizontal(page, x, y, h, q, a_style):
     return ({"layout": "horizontal", "text": f"{written}={answer or ''}", "operands": operands, "operators": [o], "answer": answer})
 
 
+MIXED = .3  # this part of the fractions in fraction rows are mixed numbers: 2¾
+
+
+def stack(page, n, d, x, y, h, q, ex, whole=None):
+    """A fraction, its bar level with the middle of a digit at y. With whole, a mixed number: 2¾, the 2 bigger and
+    level with the bar. Returns where it ends."""
+    r = page.r
+    if whole is not None:
+        hw = h * r.uniform(1.1, 1.6)
+        x = text(page, str(whole), x, y + h * .4 - hw / 2, hw, q, ex) + h * r.uniform(0, .2)
+    small = h * (r.uniform(.6, .85) if whole is not None else .85)
+    w = max(h * .85, small * .75 * max(len(str(n)), len(str(d))))
+    for v, yy in ((n, y + h * .4 - small * 1.15), (d, y + h * .4 + small * .32)):
+        for i, ch in enumerate(str(v)):  # a number of one or more digits, centered over the bar
+            m, top, src = make(ch, small, q, r)
+            cw = small * .7
+            page.stamp(m, x + (w - cw * len(str(v))) / 2 + i * cw + (cw - m.shape[1]) / 2, yy + top, q["color"], ch, src, ex)
+    page.stamp(bar(w, q["pen"], r, q["kind"] == "hand"), x, y + h * .4, q["color"], "frac", "synthetic_stroke", ex)
+    return x + w + h * .1
+
+
 def fraction(page, x, y, h, q, a_style):
     r, ex = page.r, len(page.exercises)
-    d, op = int(r.integers(2, 10)), str(r.choice(["+", "-"]))
+    d, op = int(r.integers(2, 10)), str(r.choice(["+", "-", "×", "÷"], p=[.4, .3, .15, .15]))
     n1, n2 = sorted((int(r.integers(1, 10)), int(r.integers(1, 10))), reverse=True)
-
-    def frac(n, x):
-        w = h * .85
-        for v, yy in ((n, y - h * .75), (d, y + h * .72)):
-            m, top, src = make(str(v), h * .85, q, r)
-            page.stamp(m, x + (w - m.shape[1]) / 2, yy + top, q["color"], str(v), src, ex)
-        page.stamp(bar(w, q["pen"], r, q["kind"] == "hand"), x, y + h * .4, q["color"], "frac", "synthetic_stroke", ex)
-        return x + w + h * .1
-
-    x = frac(n1, x)
+    w1, w2 = (int(r.integers(1, 13)) if r.random() < MIXED else None for _ in range(2))
+    x = stack(page, n1, d, x, y, h, q, ex, w1)
     x = text(page, op, x, y, h, q, ex)
-    x = frac(n2, x)
+    x = stack(page, n2, d, x, y, h, q, ex, w2)
     text(page, "= ?", x, y, h, q, ex)
-    return ({"layout": "horizontal", "text": f"{n1}/{d}{op}{n2}/{d}=", "operands": [f"{n1}/{d}", f"{n2}/{d}"], "operators": [op], "answer": None})
+    a, b = (f"{w} {n}/{d}" if w is not None else f"{n}/{d}" for w, n in ((w1, n1), (w2, n2)))
+    o = NORMAL.get(op, op)
+    return ({"layout": "horizontal", "text": f"{a}{o}{b}=", "operands": [a, b], "operators": [o], "answer": None})
+
+
+def comparison(page, x, y, h, q, a_style):
+    """Two sides and, between them, the child's < > = or an empty circle or box: 3/4 ○ 2/3, 0.45 < 0.5, 4×6 > 20."""
+    r, ex = page.r, len(page.exercises)
+    kind = str(r.choice(["fraction", "decimal", "number", "calculation"], p=[.4, .25, .15, .2]))
+    d = int(r.integers(2, 13))
+
+    def side(x):
+        if kind == "fraction":
+            n, dd = int(r.integers(1, 10)), d if r.random() < .5 else int(r.integers(2, 13))
+            whole = int(r.integers(1, 10)) if r.random() < .15 else None
+            v = f"{whole} {n}/{dd}" if whole is not None else f"{n}/{dd}"
+            return stack(page, n, dd, x, y, h, q, ex, whole), v
+        if kind == "decimal":
+            v = f"{r.integers(1, 100) / 100:.2f}".rstrip("0") if r.random() < .5 else f"{r.integers(1, 1000) / 100:.2f}"
+            return text(page, v, x, y, h, q, ex), v
+        if kind == "number":
+            v = str(int(r.integers(1, 1000)))
+            return text(page, v, x, y, h, q, ex), v
+        a, b, op = int(r.integers(2, 13)), int(r.integers(2, 13)), str(r.choice(["+", "-", "×"]))
+        glyph = str(r.choice(["×", "·"])) if op == "×" else op
+        return text(page, f"{a}{glyph}{b}", x, y, h, q, ex), f"{a}{NORMAL.get(op, op)}{b}"
+
+    x, left = side(x)
+    x += h * r.uniform(.3, .8)
+    gap = str(r.choice(["answer", "○", "□", "line"], p=[.45, .3, .2, .05]))
+    sign = None
+    if gap == "answer":  # the child's answer, right or not
+        sign = "<" if r.random() < .5 else ">"
+        if r.random() < .1:
+            sign = "="
+        x = text(page, sign, x, y, h, a_style, ex)
+    elif gap == "line":
+        w = h * r.uniform(.8, 1.4)
+        page.stamp(bar(w, q["pen"], r, q["kind"] == "hand"), x, y + h, q["color"], "blank", "synthetic_stroke", ex)
+        x += w
+    else:
+        m, top, src = make(gap, h * r.uniform(.9, 1.25), q, r)
+        page.stamp(m, x, y + h * .5 - m.shape[0] / 2, q["color"], gap, src, ex)
+        x += m.shape[1]
+    x += h * r.uniform(.3, .8)
+    x, right = side(x)
+    return {"layout": "horizontal", "text": f"{left}{sign or '?'}{right}", "operands": [left, right], "operators": [sign or "?"], "answer": None}
 
 
 def long_division(page, x, y, h, q, a_style):
@@ -721,16 +947,16 @@ def generate(seed, split, kind=None, only=None):
     if label == "{})" and q["kind"] != "font":
         label = "{}."
     column = h * r.uniform(5, 9)
-    makers = {"vertical": vertical, "horizontal": horizontal, "fraction": fraction, "long division": long_division}
+    makers = {"vertical": vertical, "horizontal": horizontal, "fraction": fraction, "long division": long_division, "comparison": comparison}
     while y < H - h * 2:
-        row = str(r.choice(list(makers), p=[.4, .4, .1, .1]) if only is None else only)
+        row = str(r.choice(list(makers), p=[.37, .35, .1, .1, .08]) if only is None else only)
         x, bottom = h * r.uniform(.5, 1.5), y + h
         while x < W - h * 3:
             k += 1
             x0 = x
             if label != "none" and label[0] == "{":
                 x = text(page, label.format(k), x, y, h * r.uniform(.6, .9), q, None) + h * r.uniform(.4, .8)
-            meta = makers[row](page, x, y + {"fraction": h * .9, "long division": h * 1.7}.get(row, 0) + r.normal(0, h * .1), h, q, ans)
+            meta = makers[row](page, x, y + {"fraction": h * .9, "comparison": h * .9, "long division": h * 1.7}.get(row, 0) + r.normal(0, h * .1), h, q, ans)
             if label == ".{}":  # Hebrew worksheets: number on the right
                 text(page, label.format(k), page.bounds()[2] + h * r.uniform(.7, 1.4), y, h * r.uniform(.6, 1), q, None)
             # Left-to-right placement shifts by whatever the exercise really occupies.
@@ -798,6 +1024,7 @@ def sheet():
     r = np.random.default_rng(0)
     rows = [(c, "EMNIST", lambda c=c: from_dataset("emnistdigits", c, 56, 6, r, "train")) for c in "0123456789"]
     rows += [(c, "HASY", lambda c=c: from_dataset("HASY", HASY_DIR[c], 44, 6, r, "train")) for c in "+×/"]
+    rows += [(c, "MathWriting", lambda c=c: from_ink(c, 56 if c in DIGITS else 56 * SIZE[c][0], 6, r, "train")) for c in "0123456789+×/÷()<>?"]
     rows += [(c, "drawn", lambda c=c: draw_stroke(c, 56, 6, r)) for c in DIGITS + "+×/?÷=()□"]
 
     def font_sample():
@@ -871,7 +1098,7 @@ def main():
     ap.add_argument("--divide", type=float, nargs=3, default=[80, 10, 10], metavar=("TRAIN", "VAL", "TEST"), help="in percent")
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--kind", choices=["hand", "printed", "mixed"])
-    ap.add_argument("--only", choices=["vertical", "horizontal", "fraction", "long division"], help="one type of exercise")
+    ap.add_argument("--only", choices=["vertical", "horizontal", "fraction", "long division", "comparison"], help="one type of exercise")
     ap.add_argument("--workers", type=int, default=12)
     ap.add_argument("--clean", action="store_true", help="replace the existing pages")
     ap.add_argument("--preview", action="store_true", help="also draw review images")
@@ -892,6 +1119,7 @@ def main():
     make_crops.check()
     load_emnist()
     load_hasy()
+    load_mathwriting()
     for p in old:
         p.unlink()
     val, test = (round(a.count * share / 100) for share in a.divide[1:])

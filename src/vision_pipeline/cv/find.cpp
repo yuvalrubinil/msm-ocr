@@ -72,6 +72,30 @@ bool isBar(const Piece& p, double digit) {
     return line || stub;
 }
 
+// Is this flat stroke a wave, as in "≈"? Its middle line strays from the closest smooth curve, a parabola: a bowed bar
+// doesn't. On generated pages it strays by 1.8% to 5.3% of its width in a "≈", and 0.2% to 1.3% in an "=".
+bool isWave(const cv::Mat& mine) {
+    std::vector<double> xs, ys;
+    for (int x = 0; x < mine.cols; x++) {
+        double sum = 0, n = 0;
+        for (int y = 0; y < mine.rows; y++)
+            if (mine.at<uchar>(y, x)) sum += y, n++;
+        if (n) xs.push_back(x), ys.push_back(sum / n);
+    }
+    if (xs.size() < 8) return false;
+    cv::Mat A(int(xs.size()), 3, CV_64F), b(int(xs.size()), 1, CV_64F), fit;
+    for (size_t i = 0; i < xs.size(); i++) {
+        double u = xs[i] / mine.cols;
+        A.at<double>(int(i), 0) = 1, A.at<double>(int(i), 1) = u, A.at<double>(int(i), 2) = u * u, b.at<double>(int(i)) = ys[i];
+    }
+    cv::solve(A, b, fit, cv::DECOMP_SVD);
+    double sum = 0;
+    cv::Mat off = A * fit - b;
+    for (int i = 0; i < off.rows; i++) sum += off.at<double>(i) * off.at<double>(i);
+    double rms = std::sqrt(sum / off.rows);
+    return rms > .3 && rms > xs.size() * .015;
+}
+
 // An "=" or "÷" whose parts touch: raise the threshold until they come apart. Glyph if it's neither.
 Kind splitStack(const Piece& p, const cv::Mat& labels, const cv::Mat& dark, int level, double digit) {
     if (p.box.width > digit * 1.4 || p.box.height > digit * .8 || p.box.width < p.box.height * .9) return Kind::Glyph;
@@ -87,7 +111,11 @@ Kind splitStack(const Piece& p, const cv::Mat& labels, const cv::Mat& dark, int 
             else if (c.area > p.area * .06) other = true;
         }
         if (other) continue;
-        if (bars.size() == 2 && dots.empty() && std::abs(midY(bars[0].box) - midY(bars[1].box)) > p.box.height * .25) return Kind::Equals;
+        if (bars.size() == 2 && dots.empty() && std::abs(midY(bars[0].box) - midY(bars[1].box)) > p.box.height * .25) {
+            bool waves = true;  // "≈": a glyph, for the CNN
+            for (const Piece& b : bars) waves = waves && isWave(coreLabels(b.box) == b.label);
+            return waves ? Kind::Glyph : Kind::Equals;
+        }
         if (bars.size() == 1 && dots.size() == 2) {
             double bar = midY(bars[0].box);
             if ((midY(dots[0].box) < bar) != (midY(dots[1].box) < bar)) return Kind::Divide;
@@ -126,10 +154,31 @@ double distance(const Piece& a, const Piece& b, const cv::Mat& labels, double fa
     return best;
 }
 
+// A small box drawn with thin lines, such as the one for a missing number or a missing < >: ink all around its edge,
+// and none inside. It stays whole, for the CNN.
+bool isFrame(const Piece& p, const cv::Mat& labels, double digit) {
+    const cv::Rect& b = p.box;
+    if (b.width < digit * .6 || b.width > digit * 3 || b.height < digit * .6 || b.height > digit * 4) return false;
+    if (b.width > b.height * 2 || b.height > b.width * 2.5 || p.area > b.area() * .35) return false;
+    cv::Mat mine = labels(b) == p.label;
+    int edge = std::max(2, int(std::min(b.width, b.height) * .15));
+    cv::Mat inside = mine(cv::Rect(edge, edge, b.width - 2 * edge, b.height - 2 * edge));
+    if (cv::countNonZero(inside) > inside.total() * .02) return false;
+    // Each side: ink in most of its columns or rows.
+    auto covered = [&](const cv::Mat& band, bool rows) {
+        cv::Mat any;
+        cv::reduce(band, any, rows ? 1 : 0, cv::REDUCE_MAX);
+        return cv::countNonZero(any) > int(any.total() * .85);
+    };
+    return covered(mine.rowRange(0, edge), false) && covered(mine.rowRange(b.height - edge, b.height), false) &&
+           covered(mine.colRange(0, edge), true) && covered(mine.colRange(b.width - edge, b.width), true);
+}
+
 // Cut long lines loose from the digits that touch them. The lines' ink moves to `lines`.
 void cutLines(cv::Mat& ink, cv::Mat& lines, const std::vector<Piece>& pieces, const cv::Mat& labels, double digit) {
     for (const Piece& p : pieces) {
         if (p.box.width < digit * 1.4 || p.box.height < digit * .5 || p.box.height > digit * 6 || isBar(p, digit)) continue;
+        if (isFrame(p, labels, digit)) continue;
         cv::Mat mine, runs, runLabels;
         cv::copyMakeBorder(labels(p.box) == p.label, mine, 1, 1, 1, 1, cv::BORDER_CONSTANT, cv::Scalar(0));
         cv::Mat k = cv::getStructuringElement(cv::MORPH_RECT, cv::Size(std::max(7, int(digit * .4)), 1));
@@ -325,12 +374,26 @@ Page::Page(const cv::Mat& rgb) : clean(cleanUp(rgb)) {
                 p.width > thickness[thickness.size() / 4] * 1.5 && p.box.width < p.box.height * 3)
                 p.kind = Kind::Equals;
     }
-    // Two bars -> equals.
+    // Two wavy strokes, one above the other -> one glyph, for the CNN: "≈". A stroke is wavy where it spreads wider
+    // across than its pen, which is just what keeps it from being a bar: no "=" is ever taken for one.
+    auto wavy = [&](const Piece& p) {
+        return (p.kind == Kind::Glyph || p.kind == Kind::Bar) && p.width >= p.pen * 1.7 + 2 && std::abs(p.angle) < 22 &&
+               p.box.width > p.box.height * 1.6 && p.box.width > H * .25 && p.box.width < H * 1.4 && p.box.height < H * .45;
+    };
+    for (Piece& a : ps)
+        for (Piece& b : ps) {
+            if (&a == &b || a.gone || b.gone || !wavy(a) || !wavy(b)) continue;
+            int lo = std::min(a.box.width, b.box.width), hi = std::max(a.box.width, b.box.width);
+            double dy = midY(b.box) - midY(a.box);
+            if (lo > hi * .5 && overlapX(a.box, b.box) > lo * .6 && dy > 0 && dy < H * .6) join(a, b, Kind::Glyph);
+        }
+    // Two bars -> equals. Two waves -> "≈", a glyph for the CNN.
+    auto wave = [&](const Piece& p) { return !p.line && isWave(labels(p.box) == p.label); };
     each(Kind::Bar, Kind::Bar, [&](Piece& a, Piece& b) {
         int lo = std::min(a.box.width, b.box.width), hi = std::max(a.box.width, b.box.width);
         double dy = midY(b.box) - midY(a.box);
         if (hi < H * 1.4 && lo > hi * .5 && overlapX(a.box, b.box) > lo * .6 && dy > 0 && dy < H * .6)
-            join(a, b, Kind::Equals);
+            join(a, b, wave(a) && wave(b) ? Kind::Glyph : Kind::Equals);
     });
     // Glyph above a dot -> question mark. Its dot may be a small scribble.
     for (Piece& g : ps)

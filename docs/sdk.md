@@ -19,7 +19,7 @@ Camera ──tap the box──▶ Fix it ──Use Exercise──▶ List ──
 ```
 
 - **Camera:** shows the exercise in the middle of the picture. Tapping another one selects it, and follows it as the phone moves.
-- **Fix it:** a keypad, for when something was read wrong.
+- **Fix it:** a keypad, for when something was read wrong. It has `< >` and `≈` keys; tap an empty circle, then press `<`, `>` or `=` to fill it.
 - **List:** everything scanned so far. Tap one to fix it again, or ✕ to remove it.
 
 ## How it's built

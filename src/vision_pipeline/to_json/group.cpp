@@ -26,6 +26,7 @@ struct Item {
     std::string text;           // of a fraction, as an operand: "2/8", or "((16+4)*18)/6"
     std::string top, bottom;    // of a fraction: "_" if blank; a calculation such as "(16+4)*18"
     bool calculation = false;   // a fraction with a calculation on top or below
+    std::string whole;          // of a mixed number: the 2 of 2¾
     double right() const { return x + w; }
     double cx() const { return x + w / 2; }
     double cy() const { return y + h / 2; }
@@ -33,7 +34,14 @@ struct Item {
 
 class Grouper {
 public:
-    explicit Grouper(const std::vector<Token>& tokens) : t(tokens), used(tokens.size(), false) {}
+    // "≈" is grouped like "=", and written as \approx. An unsure < > ≈ is a scribble more often than a sign:
+    // on the benchmark, real ones are over .9 sure and scribbles under .3.
+    explicit Grouper(const std::vector<Token>& tokens) : t(tokens), used(tokens.size(), false), approx(tokens.size(), false) {
+        for (size_t i = 0; i < t.size(); i++) {
+            if ((t[i].ch == '<' || t[i].ch == '>' || t[i].ch == '~') && t[i].confidence < .6) t[i].ch = '#';
+            if (t[i].ch == '~') t[i].ch = '=', approx[i] = true;
+        }
+    }
 
     std::vector<Exercise> run() {
         std::vector<double> heights, tilts;
@@ -55,8 +63,8 @@ public:
     }
 
 private:
-    const std::vector<Token>& t;
-    std::vector<bool> used;
+    std::vector<Token> t;
+    std::vector<bool> used, approx;
     std::vector<Exercise> out;
     std::map<int, char> bars;  // bars that aren't a minus: '_' a line, '/' a fraction bar
     double H = 40, tilt = 0;  // digit height; the page's slope
@@ -476,9 +484,10 @@ private:
             if (!s.empty()) s += " ";
             switch (p.type) {
                 case Part::Number: s += p.value; break;
-                case Part::Fraction: s += "\\frac{" + orBlank(p.numerator) + "}{" + orBlank(p.denominator) + "}"; break;
+                case Part::Fraction: s += p.value + "\\frac{" + orBlank(p.numerator) + "}{" + orBlank(p.denominator) + "}"; break;
                 case Part::Operator: s += op(p.value); break;
-                case Part::Equals: s += "="; break;
+                case Part::Equals: s += p.value == "~" ? "\\approx" : "="; break;
+                case Part::Compare: s += p.value.empty() ? "\\bigcirc" : p.value; break;
                 case Part::Blank: s += "\\square"; break;
                 case Part::Bracket: s += p.value; break;
             }
@@ -489,7 +498,7 @@ private:
     void finish(Exercise& x, const std::vector<int>& tokens) {
         for (const Part& p : x.parts) {
             auto orBlank = [](const std::string& v) { return v.empty() ? std::string("_") : v; };
-            x.text += p.type == Part::Equals ? "=" : p.type == Part::Blank ? "_" : p.type == Part::Fraction ? wrap(orBlank(p.numerator)) + "/" + wrap(orBlank(p.denominator)) : p.value;
+            x.text += p.type == Part::Equals ? (p.value == "~" ? "~" : "=") : p.type == Part::Compare ? (p.value.empty() ? "?" : p.value) : p.type == Part::Blank ? "_" : p.type == Part::Fraction ? (p.value.empty() ? "" : p.value + " ") + wrap(orBlank(p.numerator)) + "/" + wrap(orBlank(p.denominator)) : p.value;
         }
         x.latex = latex(x);
         x.confidence = 1;
@@ -510,7 +519,10 @@ private:
     // So is one right before an operator, with an "=" further on: "___+5=12".
     bool isBlank(int line) const {
         for (int i = 0; i < int(t.size()); i++) {
-            bool sign = t[i].ch == '=', op = t[i].ch == '+' || t[i].ch == '*' || t[i].ch == '/' || (t[i].ch == '-' && t[i].w < H * 1.1);
+            // A fraction's bar isn't a minus: otherwise the minus before 3/8 in 1 - 3/8 would be a blank before an operator.
+            auto bar = bars.find(i);
+            bool fraction = bar != bars.end() && bar->second == '/';
+            bool sign = t[i].ch == '=', op = t[i].ch == '+' || t[i].ch == '*' || t[i].ch == '/' || (t[i].ch == '-' && t[i].w < H * 1.5 && !fraction);
             if ((!sign && !op) || i == line) continue;
             double after = t[line].x - t[i].x - t[i].w, before = t[i].x - t[line].x - t[line].w, dy = cy(line) - cy(i);
             if (dy < -H * .4 || dy > H * 1.1) continue;
@@ -533,10 +545,11 @@ private:
     std::vector<int> part(int bar, int way) const {
         std::vector<std::pair<double, int>> found;
         for (int i = 0; i < int(t.size()); i++) {
-            if (!numberish(i, H)) continue;
+            if (!numberish(i, H) && !(numberish(i, H * .75) && isDigit(t[i].ch))) continue;  // smaller digits too, as in 2¾
             double gap = way < 0 ? t[bar].y - t[i].y - t[i].h : t[i].y - t[bar].y - t[bar].h;
             double pad = std::max(H * .15, t[bar].w * .2);
-            if ((cy(i) - cy(bar)) * way < 0 || gap < -H * .5 || gap > H * .6) continue;
+            // Measured by the digit too: on a page whose typical digits are small (say, a title), H alone is too strict.
+            if ((cy(i) - cy(bar)) * way < 0 || gap < -H * .5 || gap > std::max(H, std::min(t[i].h, H * 1.5)) * .9) continue;
             if (cx(i) > t[bar].x - pad && cx(i) < t[bar].x + t[bar].w + pad) found.push_back({cx(i), i});
         }
         std::sort(found.begin(), found.end());
@@ -559,8 +572,16 @@ private:
         std::vector<Item> items;
         calculationFractions(items);
         for (int i = 0; i < int(t.size()); i++) {
-            if (used[i] || t[i].ch != '-' || t[i].w > H * 2.2 || t[i].w < H * .35) continue;
+            if (used[i] || t[i].ch != '-' || t[i].w > H * 6 || t[i].w < H * .35) continue;
             auto n = part(i, -1), d = part(i, 1);
+            // Not much wider than its numbers, whose digits may be bigger than the page's typical ones.
+            double tall = H, span = 0;
+            for (const auto* side : {&n, &d}) {
+                if (side->empty()) continue;
+                span = std::max(span, t[side->back()].x + t[side->back()].w - t[side->front()].x);
+                for (int k : *side) tall = std::max(tall, t[k].h);
+            }
+            if (t[i].w > std::max(tall * 2.2, span + tall * 2.2)) continue;
             // 3/_ and _/3 look like a blank answer line or a minus, unless they're clearly in an exercise.
             if ((n.empty() && d.empty()) || ((n.empty() || d.empty()) && !inRow(i))) continue;
             auto orBlank = [&](const std::vector<int>& r) { return r.empty() ? std::string("_") : number(r); };
@@ -568,19 +589,108 @@ private:
             f.tokens.push_back(i);
             bars[i] = '/';
             f.tokens.insert(f.tokens.end(), d.begin(), d.end());
+            auto w = wholeNumber(i, n, d);
+            if (!w.empty()) {
+                f.whole = number(w);
+                f.text = f.whole + " " + f.text;
+                f.w = f.right() - t[w[0]].x, f.x = t[w[0]].x;
+                f.tokens.insert(f.tokens.end(), w.begin(), w.end());
+            }
             for (int k : f.tokens) used[k] = true;
             items.push_back(f);
         }
+        boxOverBar(items);
         for (int i = 0; i < int(t.size()); i++) {
             const Token& k = t[i];
             if (used[i] || k.ch == ',') continue;
             if (k.ch == '#' && k.h < H * .5) continue;  // a speck
+            if (k.ch == '.' && flagOfDigit(i)) continue;
             char c = k.ch;
             if (c == '-' && isBlank(i) && k.w > H * .8) c = bars[i] = '_';
             else if (c == '-' && k.w > H * 1.4) continue;
             items.push_back({c, k.x, k.y, k.w, k.h, {i}, ""});
         }
         for (auto& chain : chains(items)) parse(chain);
+    }
+
+    // A box for a missing numerator that touches its fraction bar comes as one symbol, a "?", with the denominator right
+    // under it: □/6. It's a fraction when it's level with an operator or "=" next to it.
+    void boxOverBar(std::vector<Item>& items) {
+        for (int q = 0; q < int(t.size()); q++) {
+            if (used[q] || t[q].ch != '?' || t[q].h > H * 3) continue;
+            double bottom = t[q].y + t[q].h, pad = std::max(H * .15, t[q].w * .2);
+            std::vector<std::pair<double, int>> found;
+            for (int i = 0; i < int(t.size()); i++) {
+                if (used[i] || !isDigit(t[i].ch) || cx(i) < t[q].x - pad || cx(i) > t[q].x + t[q].w + pad) continue;
+                double gap = t[i].y - bottom;
+                if (gap > -H * .3 && gap < H * .9) found.push_back({cx(i), i});
+            }
+            if (found.empty()) continue;
+            bool level = false;
+            for (int i = 0; i < int(t.size()) && !level; i++) {
+                if (t[i].ch != '=' && t[i].ch != '+' && t[i].ch != '-' && t[i].ch != '*') continue;
+                double gap = t[i].x > t[q].x ? t[i].x - t[q].x - t[q].w : t[q].x - t[i].x - t[i].w;
+                level = i != q && gap > -H * .3 && gap < H * 1.5 && std::abs(cy(i) - bottom) < H * .5;
+            }
+            if (!level) continue;
+            std::sort(found.begin(), found.end());
+            std::vector<int> d;
+            for (auto& f : found) d.push_back(f.second);
+            Item f{'F', t[q].x, bottom - H / 2, t[q].w, H, {q}, "_/" + number(d), "_", number(d)};
+            f.tokens.insert(f.tokens.end(), d.begin(), d.end());
+            for (int k : f.tokens) used[k] = true;
+            items.push_back(f);
+        }
+    }
+
+    // A dot touching the top of a digit is part of it: the flag of a handwritten 1 that came apart, not a decimal point.
+    bool flagOfDigit(int dot) const {
+        const Token& k = t[dot];
+        for (const Token& m : t) {
+            if (!isDigit(m.ch) || k.y + k.h / 2 > m.y + m.h * .4 || k.y + k.h < m.y - m.h * .1) continue;
+            double gap = m.x > k.x ? m.x - k.x - k.w : k.x - m.x - m.w;
+            if (gap < m.h * .1) return true;
+        }
+        return false;
+    }
+
+    // The whole number of a mixed number, such as the 2 of 2¾: right before the bar, level with it, and taller than
+    // the fraction's digits. Its tokens left to right, or nothing.
+    std::vector<int> wholeNumber(int bar, const std::vector<int>& n, const std::vector<int>& d) const {
+        std::vector<int> parts = n;
+        parts.insert(parts.end(), d.begin(), d.end());
+        if (parts.empty()) return {};
+        double small = 0;
+        for (int i : parts) small += t[i].h;
+        small /= parts.size();
+        auto mine = [&](int i) { return i == bar || std::find(parts.begin(), parts.end(), i) != parts.end(); };
+        auto level = [&](int i, int with) { return std::abs(cy(i) - cy(with) - tilt * (cx(i) - cx(with))) < t[i].h * .35; };
+        // Whatever is nearest on the left, in the bar's row.
+        auto nearest = [&](double edge, int with) {
+            int best = -1;
+            double least = 1e9;
+            for (int i = 0; i < int(t.size()); i++) {
+                if (used[i] || mine(i) || t[i].ch == ',') continue;
+                double gap = edge - t[i].x - t[i].w;
+                if (gap < -small * .3 || gap > least || cx(i) >= edge) continue;
+                if (std::abs(cy(i) - cy(with)) > small * 1.2) continue;
+                least = gap, best = i;
+            }
+            return std::make_pair(best, least);
+        };
+        auto [first, gap] = nearest(t[bar].x, bar);
+        if (first < 0 || !numberish(first, H * .6) || !level(first, bar)) return {};
+        const Token& k = t[first];
+        if (gap > k.h || k.h < small * 1.15 || k.h > small * 3.2) return {};
+        std::vector<int> r{first};
+        for (;;) {  // more digits, as in 12⅔
+            auto [prev, g] = nearest(t[r.back()].x, r.back());
+            if (prev < 0 || g > k.h * .5 || !numberish(prev, H * .6) || std::abs(t[prev].h - k.h) > k.h * .3 || !level(prev, r.back())) break;
+            r.push_back(prev);
+        }
+        std::reverse(r.begin(), r.end());
+        if (r.size() == 1 && digitOf(first) == '0') return {};  // no mixed number starts with 0: an empty circle
+        return r;
     }
 
     // A fraction with a calculation on top or below, such as "(16+4)·18" over "6". Two plain numbers are left
@@ -592,7 +702,7 @@ private:
             std::string n, d;
             if (top.empty() || bottom.empty() || !whole(top, n) || !whole(bottom, d)) continue;
             if (wrap(n) == n && wrap(d) == d) continue;
-            Item f{'F', t[b].x, cy(b) - H / 2, t[b].w, H, {b}, wrap(n) + "/" + wrap(d), n, d, true};
+            Item f{'F', t[b].x, cy(b) - H / 2, t[b].w, H, {b}, wrap(n) + "/" + wrap(d), n, d, true, ""};
             for (auto* half : {&top, &bottom})
                 for (const Item& m : *half) f.tokens.insert(f.tokens.end(), m.tokens.begin(), m.tokens.end());
             for (int k : f.tokens) used[k] = true;
@@ -701,7 +811,9 @@ private:
         double gap = b.x - a.right();
         auto num = [](char c) { return isDigit(c) || c == '#'; };
         const double H = std::max(this->H, std::min(a.h, b.h));
-        double reach = (a.ch == '=' && b.ch == 'F') || (a.ch == 'F' && b.ch == '=') ? 5 : a.ch == '=' || b.ch == '=' ? 2.2 : num(a.ch) && num(b.ch) ? .8 : 1.5;
+        // A comparison sign, or the empty circle for one: a round 0 with room around it.
+        auto sign = [](const Item& m) { return m.ch == '<' || m.ch == '>' || (m.ch == '0' && m.w > m.h * .85); };
+        double reach = (a.ch == '=' && b.ch == 'F') || (a.ch == 'F' && b.ch == '=') ? 5 : a.ch == '=' || b.ch == '=' || sign(a) || sign(b) ? 2.2 : num(a.ch) && num(b.ch) ? .8 : 1.5;
         if (b.cx() <= a.cx() || gap < -H * .5 || gap > H * reach) return -1e9;
         double dy = std::abs(b.cy() - a.cy() - tilt * (b.cx() - a.cx()));
         double tol = a.ch == '_' || b.ch == '_' ? 1 : a.ch == '.' || b.ch == '.' ? .8 : .55;
@@ -760,6 +872,10 @@ private:
                 bool label = gapBefore > H * .45 && gapAfter < gapBefore * .5;
                 if (!low && !label) k.ch = '*';
             }
+            // Where a blank goes, something the CNN couldn't name is a blank: an unusual "?", or an answer crossed out.
+            // That's next to "=" or an operator, with no number on either side, and as tall as a digit.
+            auto sign = [](const Item* m) { return m && (m->ch == '=' || isOperator(m->ch)); };
+            if (k.ch == '#' && k.h > H * .8 && (!before || sign(before)) && (!after || sign(after)) && (sign(before) || sign(after))) k.ch = '?';
             if (k.ch != '.' && k.ch != '#') {
                 parts.back().push_back(k);
                 continue;
@@ -779,6 +895,29 @@ private:
         for (auto& p : parts) read(p);
     }
 
+    // Room on both sides, as around a sign: not a digit or a mark crowded into a number.
+    static bool roomy(const std::vector<Item>& s, size_t k) {
+        double room = s[k].w * .3;
+        return k > 0 && k + 1 < s.size() && s[k].x - s[k - 1].right() > room && s[k + 1].x - s[k].right() > room;
+    }
+
+    bool isApprox(const std::vector<Item>& s, size_t k) const { return k < s.size() && s[k].ch == '=' && approx[s[k].tokens[0]]; }
+
+    // The empty circle of a comparison is often read as a 0. A round 0, alone, between two things it could compare,
+    // becomes 'O'.
+    void circles(std::vector<Item>& s) const {
+        auto side = [&](size_t k, bool left) {
+            char c = s[k].ch;
+            return isDigit(c) || c == 'F' || c == (left ? ')' : '(') || (left && c == '.');
+        };
+        for (size_t k = 1; k + 1 < s.size(); k++) {
+            const Item& m = s[k];
+            if (m.ch != '0' || m.w < m.h * .85 || !side(k - 1, true) || !side(k + 1, false)) continue;
+            if (m.tokens.size() != 1 || t[m.tokens[0]].confidence < .8) continue;  // a sure, round 0: a scribble isn't
+            if (roomy(s, k)) s[k].ch = 'O';
+        }
+    }
+
     void read(std::vector<Item>& s) {
         auto isNum = [&](size_t i) { return i < s.size() && (isDigit(s[i].ch) || s[i].ch == 'F'); };
         tidy(s);
@@ -791,6 +930,7 @@ private:
             while (inNumber(i)) text += s[i++].ch;
             return true;
         };
+        circles(s);
         for (size_t start = 0; start < s.size();) {
             size_t i = start, end;
             Exercise x;
@@ -798,12 +938,15 @@ private:
             std::string text;
             auto is = [&](size_t k, char c) { return k < s.size() && s[k].ch == c; };
             auto isBlank = [&](size_t k) { return is(k, '?') || is(k, '_'); };
-            // "? = 2/4"
-            if (isBlank(start) && is(start + 1, '=') && is(start + 2, 'F') && !isOp(start + 3) && !is(start + 3, '=')) {
-                x.operands = {s[start + 2].text};
-                add(x, s, start, start + 3);
-                start += 3;
-                continue;
+            // "? = 2/4", or rounding: "___ ≈ 0.43"
+            if (isBlank(start) && is(start + 1, '=') && (is(start + 2, 'F') || (isApprox(s, start + 1) && isNum(start + 2)))) {
+                size_t j = start + 2;
+                if (num(j, text) && !isOp(j) && !is(j, '=')) {
+                    x.operands = {text};
+                    add(x, s, start, j);
+                    start = j;
+                    continue;
+                }
             }
             // A missing number: a "?" or a line next to an operator, as in "6*?=42" or "?+5=12".
             // Or a whole calculation in brackets: "(4+9)", which is one operand.
@@ -834,6 +977,28 @@ private:
                 x.operands.push_back(text);
                 i = j;
             }
+            // A comparison: "3/4 ○ 2/3", "0.45 < 0.5", "4·6 □ 25". Between the two sides, a sign or a gap for one.
+            if (is(i, '<') || is(i, '>') || is(i, 'O') || (isBlank(i) && roomy(s, i) && s[i].w > H * .5)) {
+                size_t j = i + 1;
+                Exercise y = x;
+                bool right = operand(j, text) && text != "_";
+                if (right) y.operands.push_back(text);
+                while (right && isOp(j)) {
+                    size_t m = j + 1;
+                    if (!operand(m, text)) break;
+                    y.operators.push_back(std::string(1, s[j].ch));
+                    y.operands.push_back(text);
+                    j = m;
+                }
+                bool sides = right && std::none_of(y.operands.begin(), y.operands.end(), [](const std::string& o) { return o == "_"; });
+                if (sides && !is(j, '=') && !(start > 0 && is(start - 1, '='))) {
+                    if (!is(i, '<') && !is(i, '>')) s[i].ch = 'O';
+                    y.operators.insert(y.operators.begin() + x.operators.size(), std::string(1, s[i].ch == 'O' ? '?' : s[i].ch));
+                    add(y, s, start, j);
+                    start = j;
+                    continue;
+                }
+            }
             if (x.operators.empty() && is(start, 'F') && s[start].calculation && !is(i, '=') && !(start > 0 && is(start - 1, '='))) {
                 // A calculation as a fraction, on its own: "(16+4)·18" over "6".
                 add(x, s, start, start + 1);
@@ -841,9 +1006,9 @@ private:
                 continue;
             }
             if (x.operators.empty()) {
-                // Nothing to calculate, but equal fractions: "15/45 = 3/9".
+                // Nothing to calculate, but equal fractions: "15/45 = 3/9". Or rounding: "0.1 ≈ 0.12".
                 size_t j = i + 1, after = j;
-                bool fraction = is(start, 'F') || is(j, 'F'), whole = false;
+                bool fraction = is(start, 'F') || is(j, 'F') || isApprox(s, i), whole = false;
                 if (is(i, '=') && fraction) {
                     if (num(after, text)) {
                         whole = !isOp(after);
@@ -857,6 +1022,11 @@ private:
                         whole = !is(j + 1, '=');
                         if (isBlank(j)) after = j + 1;
                     }
+                }
+                // A rounding is close to the number it rounds: "0.1 ≈ 0.12", "48 ≈ 50", but not "9 ≈ 0".
+                if (whole && isApprox(s, i) && !is(start, 'F') && !is(j, 'F') && !x.operands.empty() && !x.answer.empty()) {
+                    double a = std::atof(x.operands[0].c_str()), b = std::atof(x.answer.c_str());
+                    whole = std::abs(a - b) <= std::max(std::abs(a), std::abs(b)) * .5;
                 }
                 if (whole) add(x, s, start, after);
                 start = whole ? after : i;
@@ -911,9 +1081,13 @@ private:
                 x.parts.push_back({Part::Number, value, "", "", boxOf(digits)});
             } else if (m.ch == 'F') {
                 auto known = [](const std::string& v) { return v == "_" ? std::string() : v; };
-                x.parts.push_back({Part::Fraction, "", known(m.top), known(m.bottom), boxOf(m.tokens)});
-            } else if (m.ch == '=' || m.ch == '?' || m.ch == '_') {
-                x.parts.push_back({m.ch == '=' ? Part::Equals : Part::Blank, "", "", "", boxOf(m.tokens)});
+                x.parts.push_back({Part::Fraction, m.whole, known(m.top), known(m.bottom), boxOf(m.tokens)});
+            } else if (m.ch == '=') {
+                x.parts.push_back({Part::Equals, approx[m.tokens[0]] ? "~" : "", "", "", boxOf(m.tokens)});
+            } else if (m.ch == '?' || m.ch == '_') {
+                x.parts.push_back({Part::Blank, "", "", "", boxOf(m.tokens)});
+            } else if (m.ch == 'O' || m.ch == '<' || m.ch == '>') {
+                x.parts.push_back({Part::Compare, m.ch == 'O' ? "" : std::string(1, m.ch), "", "", boxOf(m.tokens)});
             } else if (m.ch == '(' || m.ch == ')') {
                 x.parts.push_back({Part::Bracket, std::string(1, m.ch), "", "", boxOf(m.tokens)});
             } else {

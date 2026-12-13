@@ -24,6 +24,16 @@ test('says it', () => {
   assert.equal(spoken(parseLatex(VERTICAL)), '23 + 45 = 68');
 });
 
+test('reads mixed numbers, comparisons and ≈', () => {
+  assert.deepEqual(parseLatex('2\\frac{3}{4}').rows, [[{ type: 'text', text: '2' }, { type: 'fraction', top: [{ type: 'text', text: '3' }], bottom: [{ type: 'text', text: '4' }] }]]);
+  assert.deepEqual(parseLatex('\\frac{3}{4} \\bigcirc \\frac{2}{3}').rows[0][1], { type: 'circle' });
+  assert.deepEqual(parseLatex('0.45 < 0.5').rows, [[{ type: 'text', text: '0.45' }, { type: 'text', text: '<' }, { type: 'text', text: '0.5' }]]);
+  assert.equal(spoken(parseLatex('2\\frac{3}{4} + 1\\frac{1}{4} =')), '2 and 3/4 + 1 and 1/4 =');
+  assert.equal(spoken(parseLatex('608 + 391 \\approx 1000')), '608 + 391 ≈ 1000');
+  assert.equal(spoken(parseLatex('\\frac{3}{4} \\bigcirc \\frac{2}{3}')), '3/4 _ 2/3');
+  assert.equal(spoken(parseLatex('2 \\times \\frac{3}{4}')), '2 × 3/4');
+});
+
 test('knows its size', () => {
   const [short, long] = ['1 + 2', '1 + 2 + 3 + 4'].map(s => measure(parseLatex(s)));
   assert.ok(long.width > short.width && long.height === short.height);

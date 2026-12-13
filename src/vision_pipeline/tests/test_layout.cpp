@@ -11,7 +11,8 @@ static int failures = 0;
 
 struct Page {
     std::vector<Token> tokens;
-    // Characters in a row, digits 40 high. 'x' = times dot at mid-height, '.' = dot on the baseline.
+    // Characters in a row, digits 40 high. 'x' = times dot at mid-height, '.' = dot on the baseline,
+    // '~' = the CNN's ≈, 'o' = an empty circle, as the CNN reads it: a round 0.
     Page& put(const std::string& s, double x, double y) {
         for (char c : s) {
             Token k{};
@@ -20,11 +21,14 @@ struct Page {
                 case ' ': x += 60; continue;
                 case '-': k.y = y + 18, k.h = 4; break;
                 case '=': k.y = y + 14, k.h = 12; break;
-                case '+': case '*': k.y = y + 8, k.h = 24; break;
+                case '+': case '*': case '<': case '>': k.y = y + 8, k.h = 24; break;
+                case '~': k.y = y + 14, k.h = 12; break;
+                case 'o': k.ch = '0', k.y = y - 4, k.h = 48, k.w = 48; break;
                 case '.': k.ch = '.', k.y = y + 35, k.h = 5, k.w = 5; break;
                 case 'x': k.ch = '.', k.y = y + 18, k.h = 5, k.w = 5; break;
                 case ':': k.ch = '/', k.y = y + 10, k.h = 20, k.w = 5, k.sure = true; break;
                 case '(': case ')': k.y = y - 5, k.h = 50, k.w = 14; break;
+                case '#': k.y = y, k.h = 44, k.digit = '4', k.digitConfidence = .01; break;  // the CNN couldn't name it
                 default: k.y = y, k.h = 40;
             }
             tokens.push_back(k);
@@ -72,6 +76,10 @@ int main() {
     check("empty line", {"12+3=_"}, Page().put("12+3=", 100, 100).line(290, 138, 120));
     check("answer on the left", {"_=23*4"}, Page().put("?=23x4", 100, 100));
     check("missing number", {"6*_=42"}, Page().put("6*?=42", 100, 100));
+    check("an unusual ? on the left is a blank", {"_=23*4"}, Page().put("#=23x4", 100, 100));
+    check("and on the right", {"23*4=_"}, Page().put("23x4=#", 100, 100));
+    check("and a missing number", {"6*_=42"}, Page().put("6*#=42", 100, 100));
+    check("but not right after a digit", {}, Page().put("12+3#=15", 100, 100));
     check("missing first number", {"_+5=12"}, Page().put("?+5=12", 100, 100));
     check("missing number in a chain", {"2+_+4=9"}, Page().put("2+?+4=9", 100, 100));
     check("missing number, divide", {"84/_=21"}, Page().put("84:?=21", 100, 100));
@@ -110,6 +118,9 @@ int main() {
     check("empty answer above another exercise", {"23+45=", "6+7=13"}, vertical().put("6+7=13", 150, 250));
     check("fractions", {"2/8+4/8="}, Page().put("2", 206, 70).line(200, 118, 36).put("8", 206, 130).put("+", 260, 100)
                                          .put("4", 316, 70).line(310, 118, 36).put("8", 316, 130).put("=", 370, 100));
+    check("a box joined to its fraction bar is a blank numerator", {"1/3+_/6=1"},
+          Page().put("1", 100, 100).line(95, 150, 34).put("3", 100, 160).put("+", 150, 132).put("?", 190, 112).put("6", 190, 160).put("=1", 240, 132));
+    check("a minus before a fraction", {"1-3/8="}, Page().put("1", 100, 132).put("-", 140, 132).put("3", 190, 100).line(185, 150, 34).put("8", 190, 160).put("=", 240, 132));
     auto frac = [](Page p, const std::string& n, const std::string& d, double x) {
         return p.put(n, x + 6, 70).line(x, 118, 36).put(d, x + 6, 130);
     };
@@ -119,6 +130,37 @@ int main() {
     check("whole fraction blank", {"_=2/8"}, frac(Page().put("?=", 100, 100), "2", "8", 180));
     check("three equal fractions", {"1/2=2/4=4/8"}, frac(frac(frac(Page(), "1", "2", 200).put("=", 260, 100), "2", "4", 310).put("=", 370, 100), "4", "8", 420));
     check("a number equals a number", {}, Page().put("7=7", 100, 100));
+    // A mixed number: a whole number, and right after it a smaller fraction, level with its bar.
+    auto mixed = [](Page p, const std::string& whole, const std::string& n, const std::string& d, double x) {
+        p.put(whole, x, 96);
+        x += whole.size() * 34 + 4;
+        for (auto [s, y] : {std::make_pair(n, 89.), std::make_pair(d, 126.)})
+            for (size_t i = 0; i < s.size(); i++) {
+                Token k{};
+                k.ch = s[i], k.x = x + 2 + i * 17, k.y = y, k.w = 14, k.h = 24, k.confidence = 1, k.digit = s[i], k.digitConfidence = 1;
+                p.tokens.push_back(k);
+            }
+        return p.line(x, 118, 17 * std::max(n.size(), d.size()) + 4);
+    };
+    check("mixed numbers", {"2 3/4+1 1/4="}, mixed(mixed(Page(), "2", "3", "4", 100).put("+", 180, 108), "1", "1", "4", 230).put("=", 310, 108));
+    check("a mixed number times a number", {"1 1/2*4=6"}, mixed(Page(), "1", "1", "2", 100).put("*4=6", 180, 96));
+    check("a mixed number with two digits", {"12 2/3-8 4/5="}, mixed(mixed(Page(), "12", "2", "3", 100).put("-", 215, 108), "8", "4", "5", 260).put("=", 340, 108));
+    check("a number times a fraction isn't mixed", {"2*3/4="}, frac(Page().put("2*", 100, 100), "3", "4", 200).put("=", 260, 100));
+    check("a fraction as big as the number before it isn't mixed", {"3/4=6/8"}, frac(frac(Page(), "3", "4", 200).put("=", 260, 100), "6", "8", 310));
+    // Comparisons.
+    check("greater than, with a calculation", {"4*6>20"}, Page().put("4*6>20", 100, 100));
+    check("less than", {"9<12"}, Page().put("9<12", 100, 100));
+    check("an empty circle between fractions", {"3/4?2/3"}, frac(frac(Page(), "3", "4", 200).put("o", 270, 100), "2", "3", 350));
+    check("an empty box", {"4*6?25"}, Page().put("4*6", 100, 100).put("?", 230, 100).put("25", 290, 100));
+    check("a 0 inside numbers isn't a circle", {"10+20=30"}, Page().put("10+20=30", 100, 100));
+    check("a mark crowded against a number isn't a gap", {}, Page().put("172", 100, 100).put("?", 196, 100).put("4", 236, 100));
+    // ≈, from the CNN as '~'
+    check("estimation", {"608+391~1000"}, Page().put("608+391~1000", 100, 100));
+    check("estimation, blank", {"48*21~_"}, Page().put("48*21~?", 100, 100));
+    check("rounding, answer on the left", {"_~43"}, Page().line(100, 138, 90).put("~43", 205, 100));
+    check("rounding, answered", {"40~43"}, Page().put("40~43", 100, 100));
+    check("rounding, answer on the right", {"43~_"}, Page().put("43~?", 100, 100));
+    check("a fraction to the nearest whole number", {"7/9~_"}, frac(Page(), "7", "9", 200).put("~", 260, 100).line(310, 138, 100));
     // Like put(), but ',' on the baseline, and dots tight between digits.
     auto tight = [](Page p, const std::string& s, double x, double y) {
         for (char c : s) {
@@ -136,6 +178,9 @@ int main() {
     };
     check("decimals", {"3.5+12.25=15.75"}, tight(Page(), "3.5+12.25=15.75", 100, 100));
     check("decimals, answer on the left", {"7.5=3.5+4"}, tight(Page(), "7.5=3.5+4", 100, 100));
+    check("comparing decimals", {"0.45<0.5"}, tight(Page(), "0.45<0.5", 100, 100));
+    check("an empty circle between decimals", {"0.45?0.5"}, tight(tight(Page(), "0.45", 100, 100).put("o", 230, 100), "0.5", 320, 100));
+    check("rounding a decimal", {"0.1~0.12"}, tight(Page(), "0.1~0.12", 100, 100));
     check("decimals, vertical", {"3.5+2.1=5.6"}, tight(tight(tight(Page().put("+", 150, 160).line(140, 215, 150), "3.5", 200, 100), "2.1", 200, 160), "5.6", 200, 230));
     check("a decimal and a times dot", {"3.5*4="}, tight(Page(), "3.5", 100, 100).put("x4=", 180, 100));
     check("a comma is only for thousands", {"1250+35="}, tight(Page(), "1,250+3,5=", 100, 100));
@@ -147,6 +192,13 @@ int main() {
     check("a comma seen as a dot", {"8659+3="}, comma(tight(Page(), "8,659+3=", 100, 100)));
     check("a comma seen as a dot, vertical", {"8659-1568="}, comma(tight(tight(Page().put("-", 140, 160).line(130, 215, 180), "8,659", 180, 100), "1,568", 180, 160)));
     check("a label is not a decimal", {"4+5=9"}, Page().put("3.", 100, 100).put("4+5=9", 180, 100));
+    auto flag = [](Page p) {  // the flag at the top of the 1 in 14, come apart from it
+        Token k{};
+        k.ch = '.', k.x = 160, k.y = 100, k.w = 12, k.h = 12, k.confidence = 1;
+        p.tokens.push_back(k);
+        return p;
+    };
+    check("the flag of a 1 is not a decimal point", {"4*14=56"}, flag(Page().put("4*14=56", 100, 100)));
     auto division = [](const std::string& answer) {  // 84 | 4
         Page p = Page().line(200, 190, 90).put("84", 205, 205).put("4", 310, 205);
         Token bar{};
@@ -184,6 +236,11 @@ int main() {
     latex("84 \\div 4 = \\square", division(""));
     latex("23 \\times 4 = 92", Page().put("23x4=92", 100, 100));
     latex("\\frac{2}{8} = \\frac{\\square}{4}", frac(frac(Page(), "2", "8", 200).put("=", 260, 100), "", "4", 310));
+    latex("2\\frac{3}{4} + 1\\frac{1}{4} =", mixed(mixed(Page(), "2", "3", "4", 100).put("+", 180, 108), "1", "1", "4", 230).put("=", 310, 108));
+    latex("\\frac{3}{4} \\bigcirc \\frac{2}{3}", frac(frac(Page(), "3", "4", 200).put("o", 270, 100), "2", "3", 350));
+    latex("4 \\times 6 > 20", Page().put("4*6>20", 100, 100));
+    latex("608 + 391 \\approx 1000", Page().put("608+391~1000", 100, 100));
+    latex("\\square \\approx 43", Page().line(100, 138, 90).put("~43", 205, 100));
     latex("\\begin{array}{r} 23 \\\\ + 45 \\\\ \\hline 68 \\end{array}", vertical().put("68", 200, 230));
     std::vector<mathocr::Exercise> one = mathocr::group(vertical().tokens);
     std::string json = mathocr::toJson(one);

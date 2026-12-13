@@ -30,6 +30,9 @@ SDK: shows it, lets the user fix it, gives it to the app
 ## What it reads
 
 - Digits, `+ − × ÷`, `=`, decimals, fractions and brackets
+- Mixed numbers: `2¾ + 1¼ =`
+- Comparisons, with `<`, `>`, or an empty circle or box for the answer: `3/4 ○ 2/3`, `0.45 < 0.5`
+- Estimation with `≈`: `608 + 391 ≈ 1000`, `7/9 ≈ ___`
 - Blanks, for the answer or a missing number: `?`, a box `□`, or an empty line (`6 × ? = 42`)
 - Several operations in a row: `3 + (4 − 1) × 2 = 9`
 - Horizontal and vertical exercises, and long division (without the working under it)
@@ -37,7 +40,7 @@ SDK: shows it, lets the user fix it, gives it to the app
 
 It reads what is written, and doesn't check if the answer is right. The page must be the right way up.
 
-**Not yet:** mixed numbers, remainders, `<` `>`, powers, percent, letters, word problems, and long multiplication with several steps. What comes next, and why: the [roadmap](roadmap.md).
+**Not yet:** remainders, powers, percent, negative numbers, repeating decimals, letters, word problems, and long multiplication with several steps. What comes next, and why: the [roadmap](roadmap.md).
 
 ## Speed
 

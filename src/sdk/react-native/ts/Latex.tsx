@@ -45,8 +45,13 @@ function Row({ nodes, size, color }: { nodes: Node[]; size: number; color: Color
               {n.text}
             </Text>
           );
-        if (n.type === 'square')
-          return <View key={i} style={{ width: size * 0.8, height: size * 0.8, margin: size * 0.1, borderWidth: size * 0.05, borderColor: color }} />;
+        if (n.type === 'square' || n.type === 'circle')
+          return (
+            <View
+              key={i}
+              style={{ width: size * 0.8, height: size * 0.8, margin: size * 0.1, borderWidth: size * 0.05, borderColor: color, borderRadius: n.type === 'circle' ? size * 0.4 : 0 }}
+            />
+          );
         return (
           <View key={i} style={styles.fraction}>
             <Row nodes={n.top} size={size} color={color} />

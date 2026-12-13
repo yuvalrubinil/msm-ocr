@@ -13,7 +13,7 @@ python3 src/vision_pipeline/tools/benchmark.py --all      # also list the exerci
 
 | | |
 |---|---|
-| `photos/` | 15 photos: printed worksheets, a child's handwritten page photographed from several sides, a worksheet on a screen, and one drawn for testing |
+| `photos/` | 23 photos: printed worksheets (also fractions added and subtracted, mixed numbers, comparisons and estimation), a child's handwritten pages, one photographed from several sides, a worksheet on a screen, and one drawn for testing |
 | `answers.json` | every exercise on every photo, as msm-ocr should write it in LaTeX, and its layout. Exercises cut off at the edge of a photo are left out |
 | `baseline.json` | how each exercise did when the benchmark was last saved, for CI |
 | `releases.json` | the results of every release |
@@ -48,6 +48,8 @@ python3 src/vision_pipeline/tools/benchmark.py --save
 ## Every release
 
 Every run compares with the last release: after each number is how much it changed since then, in percentage points, and which exercises got better or worse.
+
+A release stops if anything is worse than the last release: an exercise, an exercise's score, or more extra exercises on the same photos (`--check-release`). To release anyway, see [releasing](releasing.md).
 
 At a release, `npm run release <version>` runs `benchmark.py --release <version>`. That keeps the results in `assets/benchmark/releases.json`, adds the table below, and the table goes into the release notes too. `--markdown` prints the table on its own.
 

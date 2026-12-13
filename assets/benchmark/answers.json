@@ -186,6 +186,32 @@
     }
    ]
   },
+  "hand-mixed-compare.jpg": {
+   "kind": "handwritten",
+   "note": "Mixed numbers, and comparisons with an empty circle drawn like a 0, or a box. A scribbled-out row. The 1 over the 2 of 1½ is hooked, like a 7.",
+   "exercises": [
+    {
+     "latex": "2\\frac{3}{4} + 1\\frac{1}{4} =",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "1\\frac{1}{2} \\times 4 =",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{3}{4} \\bigcirc \\frac{2}{3}",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "0.45 \\bigcirc 0.5",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "4 \\times 6 \\bigcirc 25",
+     "layout": "horizontal"
+    }
+   ]
+  },
   "print-brackets.jpg": {
    "kind": "printed",
    "note": "Brackets, with an empty box for each answer.",
@@ -256,14 +282,242 @@
     }
    ]
   },
-  "print-equal-fractions.png": {
+  "print-compare-boxes.png": {
    "kind": "printed",
-   "note": "Equal fractions with a blank part. The first is answered, highlighted in yellow.",
+   "note": "Compare two fractions: an empty box between them. The small numbers above are labels.",
    "exercises": [
     {
-     "latex": "\\frac{15}{45} = \\frac{3}{15}",
+     "latex": "\\frac{1}{2} \\bigcirc \\frac{4}{5}",
      "layout": "horizontal"
     },
+    {
+     "latex": "\\frac{1}{2} \\bigcirc \\frac{1}{2}",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{1}{4} \\bigcirc \\frac{7}{8}",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{1}{10} \\bigcirc \\frac{1}{8}",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{4}{9} \\bigcirc \\frac{1}{6}",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{1}{5} \\bigcirc \\frac{1}{9}",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{5}{7} \\bigcirc \\frac{2}{11}",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{1}{4} \\bigcirc \\frac{2}{3}",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{1}{2} \\bigcirc \\frac{7}{9}",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{10}{12} \\bigcirc \\frac{1}{9}",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{3}{6} \\bigcirc \\frac{4}{8}",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{6}{10} \\bigcirc \\frac{2}{5}",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{4}{5} \\bigcirc \\frac{5}{8}",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{1}{2} \\bigcirc \\frac{3}{5}",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{1}{9} \\bigcirc \\frac{3}{4}",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{5}{6} \\bigcirc \\frac{8}{9}",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{1}{2} \\bigcirc \\frac{8}{9}",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{2}{11} \\bigcirc \\frac{3}{5}",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{4}{10} \\bigcirc \\frac{4}{5}",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{3}{10} \\bigcirc \\frac{2}{3}",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{2}{3} \\bigcirc \\frac{1}{8}",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{2}{3} \\bigcirc \\frac{7}{10}",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{6}{12} \\bigcirc \\frac{5}{6}",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{2}{6} \\bigcirc \\frac{3}{5}",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{1}{2} \\bigcirc \\frac{2}{7}",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{2}{5} \\bigcirc \\frac{4}{8}",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{5}{6} \\bigcirc \\frac{9}{11}",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{2}{8} \\bigcirc \\frac{5}{10}",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{2}{3} \\bigcirc \\frac{3}{5}",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{4}{8} \\bigcirc \\frac{1}{5}",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{1}{6} \\bigcirc \\frac{7}{10}",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{3}{4} \\bigcirc \\frac{1}{8}",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{8}{9} \\bigcirc \\frac{3}{4}",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{2}{4} \\bigcirc \\frac{1}{3}",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{3}{7} \\bigcirc \\frac{2}{3}",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{1}{8} \\bigcirc \\frac{1}{6}",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{4}{8} \\bigcirc \\frac{6}{7}",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{4}{11} \\bigcirc \\frac{5}{11}",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{1}{9} \\bigcirc \\frac{1}{6}",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{1}{6} \\bigcirc \\frac{2}{4}",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{7}{12} \\bigcirc \\frac{7}{9}",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{1}{2} \\bigcirc \\frac{3}{7}",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{3}{10} \\bigcirc \\frac{1}{2}",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{1}{5} \\bigcirc \\frac{1}{3}",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{7}{11} \\bigcirc \\frac{3}{6}",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{2}{10} \\bigcirc \\frac{2}{8}",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{7}{9} \\bigcirc \\frac{4}{6}",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{5}{9} \\bigcirc \\frac{1}{5}",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{2}{9} \\bigcirc \\frac{1}{6}",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{8}{9} \\bigcirc \\frac{5}{11}",
+     "layout": "horizontal"
+    }
+   ]
+  },
+  "print-compare-circles.jpeg": {
+   "kind": "printed",
+   "note": "Compare two fractions: an empty circle between them.",
+   "exercises": [
+    {
+     "latex": "\\frac{3}{4} \\bigcirc \\frac{1}{4}",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{4}{7} \\bigcirc \\frac{6}{7}",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{1}{5} \\bigcirc \\frac{1}{2}",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{2}{3} \\bigcirc \\frac{2}{5}",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{6}{8} \\bigcirc \\frac{6}{7}",
+     "layout": "horizontal"
+    }
+   ]
+  },
+  "print-equal-fractions.png": {
+   "kind": "printed",
+   "note": "Equal fractions with a blank numerator, labelled with Hebrew letters.",
+   "exercises": [
     {
      "latex": "\\frac{12}{36} = \\frac{\\square}{3}",
      "layout": "horizontal"
@@ -290,6 +544,272 @@
     },
     {
      "latex": "\\frac{16}{44} = \\frac{\\square}{11}",
+     "layout": "horizontal"
+    }
+   ]
+  },
+  "print-estimate-fractions.png": {
+   "kind": "printed",
+   "note": "Estimate fractions to the nearest whole number: a fraction, ≈ and an answer line.",
+   "exercises": [
+    {
+     "latex": "\\frac{1}{4} \\approx \\square",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{5}{6} \\approx \\square",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{7}{9} \\approx \\square",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{2}{3} \\approx \\square",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{7}{10} \\approx \\square",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{3}{8} \\approx \\square",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{11}{15} \\approx \\square",
+     "layout": "horizontal"
+    }
+   ]
+  },
+  "print-fraction-addition.png": {
+   "kind": "printed",
+   "note": "Fractions added and subtracted, 22 in two columns, numbered right to left in Hebrew. Blanks are answer lines and boxes in a numerator.",
+   "exercises": [
+    {
+     "latex": "\\frac{2}{4} + \\frac{1}{4} =",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{5}{8} + \\frac{1}{4} =",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{2}{6} + \\frac{1}{3} =",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{1}{9} + \\frac{1}{3} =",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{4}{5} - \\frac{1}{5} =",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "1 - \\frac{3}{8} =",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{1}{3} + \\square = 1",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{3}{9} + \\square = 1",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{4}{8} + \\frac{3}{6} =",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{10}{20} + \\square = 2",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{1}{8} + \\frac{4}{8} =",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{4}{20} + \\frac{1}{5} =",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{1}{3} + \\frac{1}{6} =",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{1}{3} + \\frac{\\square}{6} = 1",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{2}{10} + \\frac{1}{5} =",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{2}{4} + \\frac{1}{4} =",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{5}{10} + \\frac{3}{6} =",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\square - \\frac{1}{5} = \\frac{3}{5}",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{1}{4} + \\square = 2",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{5}{6} + \\frac{2}{12} =",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{6}{12} - \\frac{3}{6} =",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{1}{4} + \\frac{\\square}{12} = 1",
+     "layout": "horizontal"
+    }
+   ]
+  },
+  "print-mixed-addition.png": {
+   "kind": "printed",
+   "note": "Mixed numbers added, with an answer line.",
+   "exercises": [
+    {
+     "latex": "1\\frac{1}{3} + 2\\frac{1}{2} = \\square",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "3\\frac{1}{4} + 5\\frac{1}{5} = \\square",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "2\\frac{3}{7} + 4\\frac{1}{8} = \\square",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "7\\frac{1}{2} + 3\\frac{5}{6} = \\square",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "4\\frac{3}{7} + 5\\frac{3}{4} = \\square",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "3\\frac{2}{5} + 6\\frac{1}{3} = \\square",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "8\\frac{3}{5} + 4\\frac{7}{8} = \\square",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "5\\frac{1}{8} + 9\\frac{2}{5} = \\square",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "7\\frac{4}{5} + 8\\frac{2}{3} = \\square",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "9\\frac{2}{11} + 6\\frac{1}{3} = \\square",
+     "layout": "horizontal"
+    }
+   ]
+  },
+  "print-mixed-division.png": {
+   "kind": "printed",
+   "note": "Mixed numbers divided, with an answer line.",
+   "exercises": [
+    {
+     "latex": "1\\frac{3}{8} \\div 1\\frac{4}{9} = \\square",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "2\\frac{1}{3} \\div 1\\frac{3}{4} = \\square",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "4\\frac{1}{5} \\div 3\\frac{1}{2} = \\square",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "5\\frac{1}{5} \\div 2\\frac{1}{2} = \\square",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "9\\frac{1}{2} \\div 9\\frac{4}{6} = \\square",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "2\\frac{2}{10} \\div 6\\frac{2}{3} = \\square",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "2\\frac{1}{4} \\div 4\\frac{1}{2} = \\square",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "2\\frac{2}{3} \\div 1\\frac{2}{3} = \\square",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "5\\frac{3}{5} \\div 1\\frac{2}{5} = \\square",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "4\\frac{2}{3} \\div 3\\frac{1}{2} = \\square",
+     "layout": "horizontal"
+    }
+   ]
+  },
+  "print-mixed-subtraction.png": {
+   "kind": "printed",
+   "note": "Mixed numbers subtracted, with an answer line. In 9, the line runs into the page's border.",
+   "exercises": [
+    {
+     "latex": "5\\frac{1}{2} - 2\\frac{1}{3} = \\square",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "7\\frac{1}{4} - 3\\frac{1}{5} = \\square",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "4\\frac{3}{7} - 2\\frac{1}{8} = \\square",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "5\\frac{1}{2} - 3\\frac{5}{6} = \\square",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "9\\frac{3}{4} - 5\\frac{3}{7} = \\square",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "6\\frac{2}{5} - 1\\frac{3}{9} = \\square",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "8\\frac{3}{5} - 4\\frac{7}{8} = \\square",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "5\\frac{1}{8} - 4\\frac{2}{5} = \\square",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "12\\frac{2}{3} - 8\\frac{4}{5} = \\square",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "9\\frac{1}{3} - 2\\frac{2}{11} = \\square",
      "layout": "horizontal"
     }
    ]
