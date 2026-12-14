@@ -13,7 +13,7 @@ python3 src/vision_pipeline/tools/benchmark.py --all      # also list the exerci
 
 | | |
 |---|---|
-| `photos/` | 28 photos: printed worksheets (also fractions added and subtracted, mixed numbers, comparisons, estimation, decimals and long division), a child's handwritten pages, one photographed from several sides, a worksheet on a screen, and one drawn for testing |
+| `photos/` | 30 photos: printed worksheets (also fractions added and subtracted, mixed numbers, comparisons, estimation, decimals, long division and chains with several `=`), a child's handwritten pages, one photographed from several sides, a worksheet on a screen, and one drawn for testing |
 | `answers.json` | every exercise on every photo, as msm-ocr should write it in LaTeX, and its layout. Exercises cut off at the edge of a photo are left out |
 | `baseline.json` | how each exercise did when the benchmark was last saved, for CI |
 | `releases.json` | the results of every release |
@@ -123,3 +123,31 @@ Extra exercises, that aren't on the photos: 3 🟢 -8.
 | square brackets | 1 | 0% | 0% | 59% |
 
 Extra exercises, that aren't on the photos: 3.
+
+### 0.3.0
+
+2026-12-14, commit `8baf322+`, model `38d17c72`. Changes are since 0.2.0, in percentage points.
+
+| type | exercises | right | with a tap | score |
+|---|---:|---:|---:|---:|
+| all | 314 | 89% 🟢 +13 | 90% 🟢 +12 | 96% 🟢 +6 |
+| printed | 288 | 91% 🟢 +15 | 92% 🟢 +13 | 97% 🟢 +7 |
+| horizontal | 229 | 87% 🟢 +23 | 88% 🟢 +20 | 95% 🟢 +9 |
+| fraction | 153 | 91% 🟢 +35 | 91% 🟢 +35 | 97% 🟢 +16 |
+| blank | 93 | 90% 🟢 +26 | 90% 🟢 +26 | 97% 🟢 +5 |
+| no = | 82 | 83% 🟢 +58 | 85% 🟢 +48 | 92% 🟢 +26 |
+| comparison | 58 | 98% (new) | 98% (new) | 98% (new) |
+| vertical | 56 | 93% 🔴 -1 | 93% 🔴 -1 | 98% 🟢 +1 |
+| mixed number | 48 | 83% (new) | 83% (new) | 96% (new) |
+| several operations | 46 | 70% 🟢 +4 | 74% 🟢 +2 | 92% 🟢 +6 |
+| brackets | 39 | 77% 🟢 +3 | 77% 🟢 +3 | 89% 🟢 +4 |
+| long division | 29 | 100% (new) | 100% (new) | 100% (new) |
+| handwritten | 26 | 69% 🔴 -7 | 69% 🔴 -7 | 90% 🔴 -1 |
+| several = | 14 | 64% (new) | 64% (new) | 92% (new) |
+| estimation | 7 | 100% (new) | 100% (new) | 100% (new) |
+| calculation in a fraction | 6 | 67% 🔴 -8 | 67% 🔴 -8 | 83% 🟢 +8 |
+| power | 5 | 0% | 0% | 29% |
+| negative number | 3 | 0% | 0% | 17% 🟢 +17 |
+| square brackets | 1 | 0% | 0% | 88% 🟢 +29 |
+
+Extra exercises, that aren't on the photos: 4 🔴 +1.

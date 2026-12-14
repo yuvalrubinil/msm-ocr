@@ -49,7 +49,7 @@ struct Exercise {
     std::vector<Part> parts;             // the same, part by part
     std::vector<std::string> operands;   // numbers, fractions such as "2/8", or brackets such as "(4+9)"
     std::vector<std::string> operators;  // + - * /, outside brackets
-    std::string answer;                  // empty if blank or "?"; "_/3" if part of it is
+    std::string answer;                  // empty if blank or "?"; "_/3" if part of it is. With several "=", the last side: "91", or "10+_"
     Box box;
     float confidence;  // of its least certain symbol
     std::vector<ReadSymbol> symbols;

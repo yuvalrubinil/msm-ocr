@@ -20,10 +20,10 @@ Sorted by importance: how often the form appears on worksheets, and in how many 
 | 10 | ✅ | Fractions `+ − × ÷` | `2/3 × 3/4 = ?`, `5/6 − 1/3 =` | 4–6 | Reads it, with any denominators | |
 | 11 | ✅ | Equal fractions, blank part | `2/8 = ?/4`, `15/45 = 3/9` | 4–5 | Reads it | |
 | 12 | ✅ | A calculation as a fraction | `(16 + 4) × 18` over `6`, `25 − 5 × 3` over `41 − 9 × 4` | 5–6 | Reads it, with or without `=` | |
-| 13 | ✅ | Mixed numbers | `2¾ + 1¼ =`, `1½ × 4 =` | 4–6 | Reads it: a bigger number just left of a fraction, level with its bar. LaTeX `2\frac{3}{4}` | |
+| 13 | ✅ | Mixed numbers | `2¾ + 1¼ =`, `1½ × 4 =` | 4–6 | Reads it: a number just left of a fraction, level with its bar, bigger than its digits or right against it. LaTeX `2\frac{3}{4}` | |
 | 14 | ⬜ | **Division with remainder** | `47 : 5 = 9 (2)`, `47 : 5 = 9 ש' 2` | 3–4 | The remainder is left out: `47 ÷ 5 = 9` | Grouping: `( )` or a small gap after the answer is the remainder. Ignore the letters ש' / שארית. LaTeX for it |
 | 15 | ✅ | **Comparison** `<` `>` `=` | `3/4 ○ 2/3`, `0.45 < 0.5`, `4 × 6 ○ 25` | 3–6 | Reads it. An empty circle or box is `\bigcirc`; `< >` keys in the editor | |
-| 16 | ⬜ | Chains with several `=`, the distributive law | `7 × (10 + 3) = 7 × 10 + 7 × 3 = 91` | 4–6 | Only a single number may follow `=` | Grouping: accept an expression on each side |
+| 16 | ✅ | Chains with several `=`, the distributive law | `7 × (10 + 3) = 7 × 10 + 7 × 3 = 91` | 4–6 | Reads it: a calculation on each side, blanks too (`6 × 14 = 6 × 10 + 6 × ? = ?`, `7 + 5 = 10 + ?`); the answer is the last side | |
 | 17 | ⬜ | Long multiplication with steps | `47` over `× 23`, two rows of partial products, total | 4–5 | Listed as "not yet" | Vertical rule: skip or keep the partial-product rows, like the long-division working |
 | 18 | ⬜ | Powers | `2³ = 8`, `10⁴` | 4 | Wrong: the small 3 is read as a digit, `23 = 8` | Grouping only: a small, raised digit after a number. LaTeX `2^{3}` |
 | 19 | ⬜ | Percent | `25% × 80 =`, `10% of 350` | 5–6 | `%` isn't a CNN class | CNN class `%`. Mostly in word problems, so less common |
@@ -37,7 +37,7 @@ Sorted by importance: how often the form appears on worksheets, and in how many 
 
 ## Order of work
 
-1. **Remainder** (#14) and **several `=`** (#16): grouping only, no retraining.
+1. **Remainder** (#14): grouping only, no retraining.
 2. **Percent** (#19), **negative numbers** (#20) and **square brackets** (#24): add the new CNN classes in one retrain.
 3. The rest when apps ask for them.
 

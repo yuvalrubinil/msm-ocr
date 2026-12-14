@@ -107,7 +107,7 @@ static void editing() {
                               std::string("\\frac{2}{8} = \\frac{\\square}{4}"), std::string("\\square = \\frac{2}{8} + \\frac{14}{8}"), vertical,
                               std::string("\\begin{array}{r} 23 \\\\ + 45 \\\\ \\hline 68 \\end{array}"), std::string("\\begin{array}{r} 11 \\\\ + 23 \\\\ + 45 \\\\ \\hline \\end{array}"),
                               std::string("2\\frac{3}{4} + 1\\frac{1}{4} = \\square"), std::string("\\frac{3}{4} \\bigcirc \\frac{2}{3}"),
-                              std::string("0.45 < 0.5"), std::string("4 \\times 6 > 20"), std::string("608 + 391 \\approx 1000"),
+                              std::string("0.45 < 0.5"), std::string("4 \\times 6 > 20"), std::string("7 \\times ( 10 + 3 ) = 7 \\times 10 + 7 \\times 3 = 91"), std::string("608 + 391 \\approx 1000"),
                               std::string("\\begin{array}{r} 21 \\\\ 4 \\enclose{longdiv}{84} \\end{array}"), std::string("\\begin{array}{r} 4 \\enclose{left,top}{8.4} \\end{array}"),
                               std::string("\\begin{array}{rl} 21 & \\\\ \\enclose{top,right}{84} & 4 \\end{array}"), std::string("\\begin{array}{rl} \\enclose{top,right}{84} & 4 \\end{array}")})
         same("editing nothing changes nothing", type(latex, {}), latex);
@@ -158,6 +158,7 @@ static void editing() {
     same("fill the circle with the other sign", type(circle, {">"}, 0, 1), "\\frac{3}{4} > \\frac{2}{3}");
     same("a typed comparison", type("0.45", {"<", "0", ".", "5"}), "0.45 < 0.5");
     same("not in a fraction", type("1 +", {"fraction", "2", "<", "≈"}), "1 + \\frac{2}{\\square}");
+    same("several =", type("7 \\times ( 10 + 3 ) =", {"7", "×", "1", "0", "+", "7", "×", "3", "=", "9", "1"}), "7 \\times ( 10 + 3 ) = 7 \\times 10 + 7 \\times 3 = 91");
     same("estimation", type("608 + 391", {"≈", "1", "0", "0", "0"}), "608 + 391 \\approx 1000");
     same("a mixed number", type("", {"2", "fraction", "3", "right", "4"}), "2\\frac{3}{4}");
     same("change its whole number", type("2\\frac{3}{4} + 1", {"5"}, 0, 0), "5\\frac{3}{4} + 1");

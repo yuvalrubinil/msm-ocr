@@ -4,6 +4,8 @@ What changed in each version, for app developers. The format is [Keep a Changelo
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-14
+
 ### Added
 
 - **Mixed numbers:** `2¾ + 1¼ =` is read as `2\frac{3}{4} + 1\frac{1}{4} =`.
@@ -11,12 +13,15 @@ What changed in each version, for app developers. The format is [Keep a Changelo
 - **Estimation:** `608 + 391 \approx 1000`, and rounding: `\square \approx 0.43`, `\frac{7}{9} \approx \square`.
 - The keypad has `< >` and `≈` keys. Tap an empty circle, then press `<`, `>` or `=` to fill it.
 - `Latex` and `MathExercise` draw `\bigcirc` as a circle and `\approx` as `≈`. Screen readers say a mixed number as "2 and 3/4".
+- **Long division with the divisor on the left:** `4 | 84` and `4 ) 84`, as well as `84 | 4`. The check screen draws it as it is on the page: the answer above the line, and a straight or round bar. The answer, the divisor and the dividend can each be fixed; only digits and `.` go in them.
+- **Several `=`:** `7 × (10 + 3) = 7 × 10 + 7 × 3 = 91`, `6 × 14 = 6 × 10 + 6 × ? = ?`, `7 + 5 = 10 + ?`. Each side can be a calculation.
 
 ### Changed
 
 - A new model, which also knows `<`, `>` and `≈`. It learned from more real handwriting too (MathWriting), and is right on 97.5% of test symbols (was 95.9%).
 - The keypad: `fraction` and `blank` share a key, and so do `0 .` and `= ≈`.
 - If your app reads the LaTeX itself: expect `\bigcirc`, `<`, `>`, `\approx`, and a number right before `\frac` with no space (a mixed number).
+- **Breaking, if your app reads the LaTeX itself:** long division is no longer `84 \div 4 = 21`. It's written as MathJax does, with its bar as on the page: `\begin{array}{r} 21 \\ 4 \enclose{longdiv}{84} \end{array}` for `4 ) 84`, `\enclose{left,top}` for `4 | 84`, and `\begin{array}{rl} 21 & \\ \enclose{top,right}{84} & 4 \end{array}` for `84 | 4`. With no answer, there's no row for it. `Latex` and `MathExercise` draw all three.
 
 ### Fixed
 
@@ -24,10 +29,40 @@ What changed in each version, for app developers. The format is [Keep a Changelo
 - A minus right before a fraction is no longer read as a blank: `1 − 3/8 =`.
 - A box touching its fraction bar is a missing numerator: `□/6`.
 - The flag at the top of a handwritten `1` is no longer read as a decimal point.
+- A mixed number whose whole number is as tall as the fraction's digits, as in some printed fonts: `1⅔` was read as `⅔`.
 
 ### Known limitations
 
 - Handwriting: a digit written over another, such as a corrected `2`, may be skipped. On the benchmark, 3 handwritten exercises that 0.2.0 read are now read only partly.
+- Hebrew letter labels, as in `א.` or `ב.`, aren't known yet: `ב. 29 × 10` may be read as `229 × 10`.
+
+### Benchmark
+
+314 exercises on 30 real photos ([how it's scored](docs/benchmark.md)), compared with the last release:
+
+| type | exercises | right | with a tap | score |
+|---|---:|---:|---:|---:|
+| all | 314 | 89% 🟢 +13 | 90% 🟢 +12 | 96% 🟢 +6 |
+| printed | 288 | 91% 🟢 +15 | 92% 🟢 +13 | 97% 🟢 +7 |
+| horizontal | 229 | 87% 🟢 +23 | 88% 🟢 +20 | 95% 🟢 +9 |
+| fraction | 153 | 91% 🟢 +35 | 91% 🟢 +35 | 97% 🟢 +16 |
+| blank | 93 | 90% 🟢 +26 | 90% 🟢 +26 | 97% 🟢 +5 |
+| no = | 82 | 83% 🟢 +58 | 85% 🟢 +48 | 92% 🟢 +26 |
+| comparison | 58 | 98% (new) | 98% (new) | 98% (new) |
+| vertical | 56 | 93% 🔴 -1 | 93% 🔴 -1 | 98% 🟢 +1 |
+| mixed number | 48 | 83% (new) | 83% (new) | 96% (new) |
+| several operations | 46 | 70% 🟢 +4 | 74% 🟢 +2 | 92% 🟢 +6 |
+| brackets | 39 | 77% 🟢 +3 | 77% 🟢 +3 | 89% 🟢 +4 |
+| long division | 29 | 100% (new) | 100% (new) | 100% (new) |
+| handwritten | 26 | 69% 🔴 -7 | 69% 🔴 -7 | 90% 🔴 -1 |
+| several = | 14 | 64% (new) | 64% (new) | 92% (new) |
+| estimation | 7 | 100% (new) | 100% (new) | 100% (new) |
+| calculation in a fraction | 6 | 67% 🔴 -8 | 67% 🔴 -8 | 83% 🟢 +8 |
+| power | 5 | 0% | 0% | 29% |
+| negative number | 3 | 0% | 0% | 17% 🟢 +17 |
+| square brackets | 1 | 0% | 0% | 88% 🟢 +29 |
+
+Extra exercises, that aren't on the photos: 4 🔴 +1
 
 ## [0.2.0] - 2026-12-12
 
@@ -115,6 +150,7 @@ npm install msm-ocr@next
 
 Extra exercises, that aren't on the photos: 3 🟢 -8.
 
-[Unreleased]: https://github.com/yuvalrubinil/msm-ocr/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/yuvalrubinil/msm-ocr/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/yuvalrubinil/msm-ocr/releases/tag/v0.3.0
 [0.2.0]: https://github.com/yuvalrubinil/msm-ocr/releases/tag/v0.2.0
 [0.1.0-rc.1]: https://github.com/yuvalrubinil/msm-ocr/releases/tag/v0.1.0-rc.1

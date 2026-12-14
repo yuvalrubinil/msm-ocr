@@ -666,6 +666,108 @@
     }
    ]
   },
+  "print-distributive-chains.png": {
+   "kind": "printed",
+   "note": "Pashut Heshbon grade 6, page 43 (Ministry of Education): the distributive law, chains with several = and brackets, a blank line in the first factor. Hebrew labels on the right, cartoons, two highlighted exercises, x for times. 6 vertical × with no answer.",
+   "exercises": [
+    {
+     "latex": "15 \\times 29 =",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "15 \\times 20 + 15 \\times 9 =",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "29 \\times 10 + 29 \\times 5 =",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "10 \\times 20 + 5 \\times 9 =",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "15 \\times 30 - 15 \\times 1 =",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "24 \\times 38 =",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "38 \\times 20 + 38 \\times 4 =",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "20 \\times 30 + 20 \\times 8 + 4 \\times 30 + 4 \\times 8 =",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "24 \\times 30 + 20 \\times 8 + 4 \\times 8 =",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "20 \\times 4 + 30 \\times 8 =",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "14 \\times \\square = ( 14 \\times 20 ) + ( 14 \\times 6 ) = ( 10 \\times 20 ) + ( 4 \\times 20 ) + ( 10 \\times 6 ) + ( 4 \\times 6 ) =",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "23 \\times \\square = ( 23 \\times 30 ) + ( 23 \\times 2 ) =",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "57 \\times \\square = ( 57 \\times 40 ) + ( 57 \\times 5 ) =",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "31 \\times \\square = ( 31 \\times 60 ) + ( 31 \\times 8 ) =",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "36 \\times 98 =",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "24 \\times 31 =",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "163 \\times 21 =",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "202 \\times 19 =",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\begin{array}{r} 18 \\\\ \\times 27 \\\\ \\hline \\end{array}",
+     "layout": "vertical"
+    },
+    {
+     "latex": "\\begin{array}{r} 35 \\\\ \\times 96 \\\\ \\hline \\end{array}",
+     "layout": "vertical"
+    },
+    {
+     "latex": "\\begin{array}{r} 42 \\\\ \\times 13 \\\\ \\hline \\end{array}",
+     "layout": "vertical"
+    },
+    {
+     "latex": "\\begin{array}{r} 213 \\\\ \\times 37 \\\\ \\hline \\end{array}",
+     "layout": "vertical"
+    },
+    {
+     "latex": "\\begin{array}{r} 834 \\\\ \\times 75 \\\\ \\hline \\end{array}",
+     "layout": "vertical"
+    },
+    {
+     "latex": "\\begin{array}{r} 409 \\\\ \\times 24 \\\\ \\hline \\end{array}",
+     "layout": "vertical"
+    }
+   ]
+  },
   "print-equal-fractions.png": {
    "kind": "printed",
    "note": "Equal fractions with a blank numerator, labelled with Hebrew letters.",
@@ -824,6 +926,96 @@
     },
     {
      "latex": "\\frac{1}{4} + \\frac{\\square}{12} = 1",
+     "layout": "horizontal"
+    }
+   ]
+  },
+  "print-fraction-chains.png": {
+   "kind": "printed",
+   "note": "Pashut Heshbon grade 6, page 155 (Ministry of Education): mixed numbers multiplied, two worked chains of six =, one with crossed-out 5s and small red 1s (left out), and chains with pink boxes in a fraction. In 2, the split of each mixed number drawn under it with arrows is left out.",
+   "exercises": [
+    {
+     "latex": "4 \\times 2\\frac{1}{3}",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{1}{4} \\times 2\\frac{2}{5} =",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "3\\frac{2}{5} \\times 2\\frac{1}{2} = \\frac{17}{5} \\times \\frac{5}{2} = \\frac{17 \\times 5}{5 \\times 2} = \\frac{85}{10} = \\frac{17}{2} = 8\\frac{1}{2}",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "3\\frac{2}{5} \\times 2\\frac{1}{2} = \\frac{17}{5} \\times \\frac{5}{2} = \\frac{17 \\times 5}{5 \\times 2} = \\frac{17}{2} = 8\\frac{1}{2}",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "1\\frac{2}{3} \\times 1\\frac{1}{4} =",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "3\\frac{6}{10} \\times 2\\frac{5}{6} =",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{4}{7} \\times 2\\frac{5}{8} =",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "1\\frac{1}{5} \\times 1\\frac{1}{6} =",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "5\\frac{1}{3} \\times 2\\frac{1}{3} =",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "2\\frac{3}{8} \\times 4 =",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "1\\frac{4}{5} \\times 1\\frac{2}{8} =",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "1\\frac{5}{9} \\times 3 =",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "4\\frac{8}{9} \\times \\frac{1}{4} =",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{1}{3} \\times \\frac{\\square}{4} = \\frac{3}{12} = \\frac{1}{4}",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{2}{5} \\times \\frac{\\square}{2} = \\frac{2}{10} = \\frac{1}{5}",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{\\square}{6} \\times \\frac{2}{3} = \\frac{10}{18} = \\frac{5}{9}",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{4}{9} \\times \\frac{1}{\\square} = \\frac{4}{18} = \\frac{2}{9}",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{6}{\\square} \\times \\frac{1}{3} = \\frac{6}{21} = \\frac{3}{7}",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\square \\times \\frac{1}{3} = \\frac{4}{3} = 1\\frac{1}{3}",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{2}{5} \\times \\square = \\frac{12}{5} = 2\\frac{2}{5}",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{3}{4} \\times \\frac{\\square}{\\square} = \\frac{12}{8} = 1\\frac{1}{2}",
      "layout": "horizontal"
     }
    ]

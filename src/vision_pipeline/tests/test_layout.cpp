@@ -76,6 +76,17 @@ int main() {
     check("empty line", {"12+3=_"}, Page().put("12+3=", 100, 100).line(290, 138, 120));
     check("answer on the left", {"_=23*4"}, Page().put("?=23x4", 100, 100));
     check("missing number", {"6*_=42"}, Page().put("6*?=42", 100, 100));
+    // Several "=": each side can be a calculation, as in the distributive law.
+    check("several =", {"7*(10+3)=7*10+7*3=91"}, Page().put("7*(10+3)=7*10+7*3=91", 100, 100));
+    check("several =, no answer", {"7*(10+3)=7*10+7*3="}, Page().put("7*(10+3)=7*10+7*3=", 100, 100));
+    check("several =, blanks", {"6*14=6*10+6*_=_"}, Page().put("6*14=6*10+6*?=?", 100, 100));
+    check("several =, blank steps", {"6*14=_+_=84"}, Page().put("6*14=?+?=84", 100, 100));
+    check("step by step", {"4+3*5=4+15=19"}, Page().put("4+3*5=4+15=19", 100, 100));
+    check("a number in the middle", {"3*4=12=10+2"}, Page().put("3*4=12=10+2", 100, 100));
+    check("balance", {"7+5=10+_"}, Page().put("7+5=10+?", 100, 100));
+    check("a calculation on each side", {"8+4=6+6"}, Page().put("8+4=6+6", 100, 100));
+    check("two exercises in a row stay two", {"12+3=15", "4+5=9"}, Page().put("12+3=15  4+5=9", 100, 100));
+    check("two exercises, the second with no answer", {"12+3=15", "4+5="}, Page().put("12+3=15  4+5=", 100, 100));
     check("an unusual ? on the left is a blank", {"_=23*4"}, Page().put("#=23x4", 100, 100));
     check("and on the right", {"23*4=_"}, Page().put("23x4=#", 100, 100));
     check("and a missing number", {"6*_=42"}, Page().put("6*#=42", 100, 100));
@@ -145,6 +156,18 @@ int main() {
     check("mixed numbers", {"2 3/4+1 1/4="}, mixed(mixed(Page(), "2", "3", "4", 100).put("+", 180, 108), "1", "1", "4", 230).put("=", 310, 108));
     check("a mixed number times a number", {"1 1/2*4=6"}, mixed(Page(), "1", "1", "2", 100).put("*4=6", 180, 96));
     check("a mixed number with two digits", {"12 2/3-8 4/5="}, mixed(mixed(Page(), "12", "2", "3", 100).put("-", 215, 108), "8", "4", "5", 260).put("=", 340, 108));
+    // Some fonts make the whole number as tall as the fraction's digits, or a little smaller.
+    auto even = [](Page p, double whole, double gap, double x) {  // 1 2/3, the 1 `whole` times as tall
+        Token k{};
+        k.ch = k.digit = '1', k.x = x, k.w = 12, k.h = 40 * whole, k.y = 120 - k.h / 2, k.confidence = k.digitConfidence = 1;
+        p.tokens.push_back(k);
+        x += 12 + gap;
+        return p.put("2", x + 3, 76).line(x, 118, 30).put("3", x + 3, 124);
+    };
+    check("a whole number as tall as the fraction", {"1 2/3*4="}, even(Page(), 1, 8, 100).put("*4=", 170, 100));
+    check("a little smaller", {"1 2/3*4="}, even(Page(), .85, 8, 100).put("*4=", 170, 100));
+    check("as tall, but apart, isn't mixed", {"2/3*4="}, even(Page(), 1, 30, 78).put("*4=", 170, 100));
+    check("much smaller isn't mixed", {"2/3*4="}, even(Page(), .6, 8, 100).put("*4=", 170, 100));
     check("a number times a fraction isn't mixed", {"2*3/4="}, frac(Page().put("2*", 100, 100), "3", "4", 200).put("=", 260, 100));
     check("a fraction as big as the number before it isn't mixed", {"3/4=6/8"}, frac(frac(Page(), "3", "4", 200).put("=", 260, 100), "6", "8", 310));
     // Comparisons.
@@ -259,6 +282,17 @@ int main() {
     latex("\\begin{array}{r} 4 \\enclose{longdiv}{84} \\end{array}", onTheLeft("", ')', 14));
     latex("\\begin{array}{rl} 2.1 & \\\\ \\enclose{top,right}{8.4} & 4 \\end{array}", decimal);
     latex("23 \\times 4 = 92", Page().put("23x4=92", 100, 100));
+    latex("7 \\times ( 10 + 3 ) = 7 \\times 10 + 7 \\times 3 = 91", Page().put("7*(10+3)=7*10+7*3=91", 100, 100));
+    latex("6 \\times 14 = 6 \\times 10 + 6 \\times \\square = \\square", Page().put("6*14=6*10+6*?=?", 100, 100));
+    auto answer = [](const char* name, const char* want, const Page& page) {
+        auto got = mathocr::group(page.tokens);
+        if (got.size() == 1 && got[0].answer == want) return;
+        failures++;
+        printf("FAILED: answer: %s: want %s, got %s\n", name, want, got.empty() ? "nothing" : got[0].answer.c_str());
+    };
+    answer("of a chain, its last side", "19", Page().put("4+3*5=4+15=19", 100, 100));
+    answer("a calculation", "10+_", Page().put("7+5=10+?", 100, 100));
+    answer("blank at the end", "", Page().put("6*14=6*10+6*?=?", 100, 100));
     latex("\\frac{2}{8} = \\frac{\\square}{4}", frac(frac(Page(), "2", "8", 200).put("=", 260, 100), "", "4", 310));
     latex("2\\frac{3}{4} + 1\\frac{1}{4} =", mixed(mixed(Page(), "2", "3", "4", 100).put("+", 180, 108), "1", "1", "4", 230).put("=", 310, 108));
     latex("\\frac{3}{4} \\bigcirc \\frac{2}{3}", frac(frac(Page(), "3", "4", 200).put("o", 270, 100), "2", "3", 350));

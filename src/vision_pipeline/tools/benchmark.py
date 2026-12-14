@@ -93,6 +93,8 @@ def types_of(exercise, kind):
         found.append("blank")
     if layout == "horizontal" and len(re.findall(r"\\times|\\div| \+ | - ", latex)) >= 2:
         found.append("several operations")
+    if layout == "horizontal" and len(re.findall(r"=|\\approx", latex)) >= 2:
+        found.append("several =")
     if layout == "horizontal" and "=" not in latex:
         found.append("no =")
     return found

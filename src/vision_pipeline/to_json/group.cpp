@@ -704,7 +704,10 @@ private:
         auto [first, gap] = nearest(t[bar].x, bar);
         if (first < 0 || !numberish(first, H * .6) || !level(first, bar)) return {};
         const Token& k = t[first];
-        if (gap > k.h || k.h < small * 1.15 || k.h > small * 3.2) return {};
+        // Taller than the fraction's digits, as most fonts and hands write it. Some fonts make them about as tall: then
+        // it must be right against the bar.
+        bool taller = k.h >= small * 1.15, close = k.h >= small * .8 && gap < k.h * .6;
+        if (gap > k.h || k.h > small * 3.2 || !(taller || close)) return {};
         std::vector<int> r{first};
         for (;;) {  // more digits, as in 12⅔
             auto [prev, g] = nearest(t[r.back()].x, r.back());
@@ -1060,10 +1063,26 @@ private:
             bool equals = i < s.size() && s[i].ch == '=';
             if (equals) {
                 end = ++i;
-                size_t j = i;
-                // The answer, unless it starts the next exercise.
-                if (num(j, text) && !isOp(j) && !(j < s.size() && s[j].ch == '=')) x.answer = text, end = j;
-                else if (isBlank(i) && !is(i + 1, '=') && !isOp(i + 1)) end = i + 1;
+                // Each side after an "=" can be a calculation, and more "=" can follow: "7*(10+3)=7*10+7*3=91",
+                // "6*14=6*10+6*?=?". The answer is the last side.
+                for (;;) {
+                    size_t j = i;
+                    std::string side, w;
+                    if (!operand(j, side)) {
+                        x.answer.clear();  // nothing after this "=", or a blank
+                        if (isBlank(i) && !is(i + 1, '=') && !isOp(i + 1)) end = i + 1;
+                        break;
+                    }
+                    while (isOp(j)) {
+                        size_t m = j + 1;
+                        if (!operand(m, w)) break;
+                        side += std::string(1, s[j].ch) + w;
+                        j = m;
+                    }
+                    x.answer = side, end = j;
+                    if (!is(j, '=')) break;
+                    i = end = j + 1;
+                }
             } else if (start > 0 && s[start - 1].ch == '=') {
                 // Answer on the left: "? = 23*4".
                 equals = true;
