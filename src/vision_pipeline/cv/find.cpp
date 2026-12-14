@@ -236,8 +236,21 @@ std::vector<Piece> faintMinuses(const Clean& clean, const std::vector<Piece>& pi
     std::vector<Piece> out;
     cv::Mat labels;
     for (Piece& p : findPieces(clean.faint, labels)) {
-        bool bar = isBar(p, digit) && p.length > digit * .3 && p.length < digit * 2 && p.length > p.width * 2.2 &&
-                     std::abs(p.angle) < 12 && p.area > p.length * p.width * .7;
+        bool shaped = isBar(p, digit) && p.length > p.width * 2.2 && std::abs(p.angle) < 12 && p.area > p.length * p.width * .7;
+        // A long one is an answer line, printed thin, as in "-6 - 5 = ____": right after a short bar, the "=".
+        bool answer = shaped && p.length >= digit * 2 && p.length < digit * 16 &&
+                      std::any_of(pieces.begin(), pieces.end(), [&](const Piece& g) {
+                          if (g.gone || g.kind != Kind::Bar || g.line || g.length > digit * 1.2) return false;
+                          double gap = p.box.x - right(g.box), above = midY(p.box) - midY(g.box);
+                          return gap > -digit * .1 && gap < digit * 1.5 && above > -digit * .2 && above < digit * 1.1;
+                      });
+        if (answer) {
+            p.kind = Kind::Bar;
+            p.line = true;
+            out.push_back(p);
+            continue;
+        }
+        bool bar = shaped && p.length > digit * .3 && p.length < digit * 2;
         if (!bar) continue;
         bool near = std::any_of(pieces.begin(), pieces.end(), [&](const Piece& g) {
             if (g.gone || g.kind != Kind::Glyph || g.box.height < digit * .6 || g.box.height > digit * 1.6) return false;
@@ -257,6 +270,102 @@ std::vector<Piece> faintMinuses(const Clean& clean, const std::vector<Piece>& pi
     return out;
 }
 
+// In small print a colon's dots are specks, or too faint to be ink. Two of them still make one, one above the other,
+// between two glyphs as tall as digits and level with them: "33 : 2". Specks come back; faint dots are added.
+std::vector<Piece> colonDots(const Clean& clean, std::vector<Piece>& pieces, double digit) {
+    std::vector<Piece> faint, out;
+    cv::Mat labels;
+    for (Piece& p : findPieces(clean.faint, labels)) faint.push_back(p);
+    std::vector<Piece*> dots;
+    auto tiny = [&](const Piece& p) { return p.area >= 2 && p.box.width < digit * .3 && p.box.height < digit * .3; };
+    for (Piece& p : faint)
+        if (tiny(p)) dots.push_back(&p);
+    for (Piece& p : pieces)
+        if (p.gone && tiny(p) && p.box.height < digit * .3) dots.push_back(&p);
+    auto beside = [&](double x, double y, int way) {
+        return std::any_of(pieces.begin(), pieces.end(), [&](const Piece& g) {
+            double gap = way < 0 ? x - right(g.box) : g.box.x - x;
+            return !g.gone && g.kind == Kind::Glyph && g.box.height > digit * .7 && g.box.height < digit * 1.5 && gap > 0 &&
+                   gap < digit && std::abs(midY(g.box) - y) < digit * .3;
+        });
+    };
+    // The darkest spot right above a dot, where a colon's other dot would be: its darkness, and where it is.
+    auto above = [&](const Piece& d, cv::Point& at) {
+        int x0 = std::max(0, d.box.x - 1), x1 = std::min(clean.dark.cols, right(d.box) + 1);
+        int y0 = std::max(0, int(midY(d.box) - digit * .8)), y1 = std::max(0, int(midY(d.box) - digit * .2));
+        int best = 0;
+        for (int y = y0; y < y1; y++)
+            for (int x = x0; x < x1; x++)
+                if (clean.dark.at<uchar>(y, x) > best) best = clean.dark.at<uchar>(y, x), at = {x, y};
+        return best;
+    };
+    std::vector<Piece*> found;
+    std::vector<Piece> made;
+    made.reserve(dots.size());
+    for (Piece* low : dots) {
+        bool paired = false;
+        for (Piece* top : dots) {
+            double dy = midY(low->box) - midY(top->box), x = (midX(top->box) + midX(low->box)) / 2, y = (midY(top->box) + midY(low->box)) / 2;
+            if (dy < digit * .2 || dy > digit * .8 || std::abs(midX(top->box) - midX(low->box)) > digit * .15) continue;
+            if (beside(x, y, -1) && beside(x, y, 1)) found.push_back(top), found.push_back(low), paired = true;
+        }
+        // The top dot may be too pale for either: then it's a dark spot of its own, clear of the glyphs.
+        cv::Point at;
+        if (paired || above(*low, at) < clean.level * .3) continue;
+        double x = midX(low->box), y = (midY(low->box) + at.y) / 2;
+        if (!beside(x, y, -1) || !beside(x, y, 1)) continue;
+        Piece top = *low;
+        top.box = cv::Rect(at.x - low->box.width / 2, at.y - low->box.height / 2, low->box.width, low->box.height);
+        made.push_back(top);
+        found.push_back(low), found.push_back(&made.back());
+    }
+    for (Piece* p : found) {
+        if (p->kind == Kind::Dot && !p->gone) continue;  // already taken
+        p->kind = Kind::Dot;
+        bool own = (!faint.empty() && p >= &faint.front() && p <= &faint.back()) || (!made.empty() && p >= &made.front() && p <= &made.back());
+        if (own) {
+            p->line = true;
+            p->labels.clear();
+            out.push_back(*p);
+        } else {
+            p->gone = false;
+        }
+    }
+    return out;
+}
+
+// Pale writing, such as pencil or a gray print, under a long line: the partial products of a long multiplication, or an
+// answer. Too pale to be ink next to black print, but shaped like a digit. Its pixels join the ink.
+void paleDigits(Clean& clean, const std::vector<Piece>& pieces, const cv::Mat& lines, double digit) {
+    std::vector<cv::Rect> bars;
+    cv::Mat lineLabels;
+    for (const Piece& p : findPieces(lines, lineLabels))
+        if (p.length > digit * 2 && std::abs(p.angle) < 12) bars.push_back(p.box);
+    for (const Piece& p : pieces)
+        if (isBar(p, digit) && p.length > digit * 2 && std::abs(p.angle) < 12) bars.push_back(p.box);
+    if (bars.empty()) return;
+    cv::Mat grown, pale, labels, stats, centers;
+    cv::dilate(clean.ink | lines, grown, cv::Mat(), cv::Point(-1, -1), 1);
+    pale = (clean.dark > int(clean.level * .3)) & ~grown;
+    int n = cv::connectedComponentsWithStats(pale, labels, stats, centers, 8, CV_32S);
+    for (int i = 1; i < n; i++) {
+        const int* st = stats.ptr<int>(i);
+        cv::Rect box(st[cv::CC_STAT_LEFT], st[cv::CC_STAT_TOP], st[cv::CC_STAT_WIDTH], st[cv::CC_STAT_HEIGHT]);
+        bool shaped = box.height > digit * .7 && box.height < digit * 1.5 && box.width > digit * .1 && box.width < digit * 1.3 &&
+                      st[cv::CC_STAT_AREA] > box.area() * .1 && st[cv::CC_STAT_AREA] < box.area() * .7;
+        if (!shaped) continue;
+        bool under = std::any_of(bars.begin(), bars.end(), [&](const cv::Rect& b) {
+            double below = box.y - bottom(b);
+            return below > -digit * .2 && below < digit * 4.5 && midX(box) > b.x - digit * .8 && midX(box) < right(b) + digit * .8;
+        });
+        if (!under) continue;
+        double peak = 0;
+        cv::minMaxLoc(clean.dark(box), nullptr, &peak, nullptr, nullptr, labels(box) == i);
+        if (peak < clean.level * .4) continue;
+        clean.ink(box).setTo(255, labels(box) == i);
+    }
+}
+
 // One glyph alone, without its neighbors, scaled to fit the CNN's input. Proportions are kept.
 std::vector<uint8_t> glyphImage(const Clean& clean, const Piece& p, const cv::Mat& labels) {
     const int kEdge = 2;  // pale pixels around the ink that still belong to the glyph
@@ -272,7 +381,11 @@ std::vector<uint8_t> glyphImage(const Clean& clean, const Piece& p, const cv::Ma
     }
     others = (labels(roi) != 0) & ~mine;
     cv::dilate(mine, mine, cv::Mat(), cv::Point(-1, -1), kEdge);
-    clean.dark(roi).convertTo(ink, CV_8U, 255.0 / clean.level);
+    // Pale writing, as dark to the CNN as ink.
+    double peak = 0;
+    cv::minMaxLoc(clean.dark(roi), nullptr, &peak, nullptr, nullptr, mine);
+    double level = peak < clean.level * .6 ? std::max(peak, 1.0) : clean.level;
+    clean.dark(roi).convertTo(ink, CV_8U, 255.0 / level);
     ink.setTo(0, ~mine | others);
 
     const int kFit = kGlyphSize - 4;
@@ -292,6 +405,8 @@ Page::Page(const cv::Mat& rgb) : clean(cleanUp(rgb)) {
     ps = findPieces(clean.ink, labels);
     const double H = digit = digitHeight(ps, clean.ink.rows);
     cutLines(clean.ink, lines, ps, labels, H);
+    ps = findPieces(clean.ink, labels);
+    paleDigits(clean, ps, lines, H);
     ps = findPieces(clean.ink, labels);
     splitBlurry(clean, ps, labels, H);
     ps = findPieces(clean.ink, labels);
@@ -341,6 +456,7 @@ Page::Page(const cv::Mat& rgb) : clean(cleanUp(rgb)) {
         ps.push_back(p);
     }
     for (Piece& p : faintMinuses(clean, ps, H)) ps.push_back(p);
+    for (Piece& p : colonDots(clean, ps, H)) ps.push_back(p);
 
     auto each = [&](Kind ka, Kind kb, auto fn) {
         for (size_t i = 0; i < ps.size(); i++)

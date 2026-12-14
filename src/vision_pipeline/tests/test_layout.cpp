@@ -36,6 +36,16 @@ struct Page {
         }
         return *this;
     }
+    // Small raised digits, an exponent: their top level with the row's digits, half as tall.
+    Page& raised(const std::string& s, double x, double y) {
+        for (char c : s) {
+            Token k{};
+            k.ch = c, k.x = x, k.y = y - 2, k.w = 14, k.h = 22, k.confidence = 1, k.digit = c, k.digitConfidence = 1;
+            tokens.push_back(k);
+            x += 20;
+        }
+        return *this;
+    }
     Page& line(double x, double y, double w) {
         Token k{};
         k.ch = '-', k.x = x, k.y = y, k.w = w, k.h = 4, k.confidence = 1;
@@ -311,6 +321,42 @@ int main() {
         failures++;
         printf("FAILED: json leaves guesses out\n%s\n", guesses.c_str());
     }
+    // A minus at the start, or right after an operator, is a sign.
+    check("negative number first", {"-6-5=_"}, Page().put("-6-5=?", 100, 100));
+    check("negative number after a minus", {"3--14="}, Page().put("3--14=", 100, 100));
+    check("negative number in brackets", {"(-3)+5=2"}, Page().put("(-3)+5=2", 100, 100));
+    latex("- 6 - 5 = \\square", Page().put("-6-5=?", 100, 100));
+    check("a minus before a bracket, on its own, is a guess", {"guess -(4+9)"}, Page().put("-(4+9)", 100, 100));
+    // Powers: small raised digits after a number or a bracket.
+    check("power", {"2^3=8"}, Page().put("2", 100, 100).raised("3", 128, 100).put("=8", 160, 100));
+    check("power, two digits", {"10^12="}, Page().put("10", 100, 100).raised("12", 162, 100).put("=", 210, 100));
+    check("power of a bracket", {"(15-11)^2+1="}, Page().put("(15-11)", 100, 100).raised("2", 312, 100).put("+1=", 345, 100));
+    check("a power on its own needs the =", {}, Page().put("2", 100, 100).raised("3", 128, 100));
+    latex("3 \\times 5^{2} - 21 =", Page().put("3*5", 100, 100).raised("2", 196, 100).put("-21=", 222, 100));
+    // Brackets as tall as the fractions in them, which the CNN can't name.
+    {
+        auto tall = [](Page p, double x) {
+            Token k{};
+            k.ch = '#', k.x = x, k.y = 60, k.w = 22, k.h = 110, k.confidence = .3, k.digit = '1', k.digitConfidence = .3;
+            p.tokens.push_back(k);
+            return p;
+        };
+        Page p = frac(frac(tall(Page(), 100), "1", "2", 134).put("+", 182, 108), "1", "3", 226);
+        p = tall(p, 270).put("*2=", 304, 100);
+        check("tall brackets around fractions", {"(1/2+1/3)*2="}, p);
+    }
+    // A division's remainder, in brackets after the answer.
+    check("remainder", {"47/5=9(2)"}, Page().put("47:5=9(2)", 100, 100));
+    check("blank remainder", {"47/5=_(_)"}, Page().put("47:5=?(?)", 100, 100));
+    check("only after a division", {"6*3=18"}, Page().put("6*3=18(2)", 100, 100));
+    latex("33 \\div 2 = 16 \\; ( 1 )", Page().put("33:2=16(1)", 100, 100));
+    answer("not the remainder", "9", Page().put("47:5=9(2)", 100, 100));
+    // Long multiplication: a partial product for each digit of the multiplier, a second line and the total.
+    Page steps = Page().put("47", 200, 100).put("*", 150, 160).put("23", 200, 160).line(140, 210, 130)
+                     .put("141", 166, 220).put("940", 166, 270).line(120, 320, 150).put("1081", 132, 330);
+    check("long multiplication", {"47*23=141+940=1081"}, steps);
+    latex("\\begin{array}{r} 47 \\\\ \\times 23 \\\\ \\hline 141 \\\\ 940 \\\\ \\hline 1081 \\end{array}", steps);
+    answer("of a long multiplication, the total", "1081", steps);
     printf(failures ? "%d failed\n" : "all passed\n", failures);
     return failures != 0;
 }

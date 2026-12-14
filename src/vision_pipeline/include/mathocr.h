@@ -34,8 +34,9 @@ struct ReadSymbol {
 
 // One part of an exercise, as written.
 struct Part {
-    enum Type { Number, Fraction, Operator, Equals, Blank, Bracket, Compare } type;
-    // Of a number, + - * /, or ( ). Of a fraction, its whole number if mixed: the 2 of 2¾. Of Equals, "~" if it's ≈.
+    enum Type { Number, Fraction, Operator, Equals, Blank, Bracket, Compare, Power, Remainder } type;
+    // Of a number, + - * /, or ( ). Of a power, its exponent: the 3 of 2³, which follows its number or bracket.
+    // Of a remainder, its number, the 2 of "47:5 = 9 (2)", or empty if blank. Of a fraction, its whole number if mixed: the 2 of 2¾. Of Equals, "~" if it's ≈.
     // Of Compare, < or >, or empty: the gap for one, such as an empty circle.
     std::string value;
     std::string numerator, denominator;  // of a fraction; empty if blank
@@ -50,6 +51,7 @@ struct Exercise {
     std::vector<std::string> operands;   // numbers, fractions such as "2/8", or brackets such as "(4+9)"
     std::vector<std::string> operators;  // + - * /, outside brackets
     std::string answer;                  // empty if blank or "?"; "_/3" if part of it is. With several "=", the last side: "91", or "10+_"
+    std::string remainder;               // of a division, if written: the 2 of "47:5 = 9 (2)"
     Box box;
     float confidence;  // of its least certain symbol
     std::vector<ReadSymbol> symbols;

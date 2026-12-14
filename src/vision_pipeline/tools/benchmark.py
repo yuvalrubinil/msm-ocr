@@ -106,8 +106,12 @@ def types_of(exercise, kind):
         found.append("square brackets")
     if "^" in latex:
         found.append("power")
-    if re.match(r"\s*-|.*\( -", latex):
+    if re.match(r"\s*-|.*(\(|[-+=]|\\times|\\div) - ?[\d\\(]", latex):
         found.append("negative number")
+    if "\\;" in latex:
+        found.append("remainder")
+    if layout == "vertical" and latex.count("\\hline") >= 2:
+        found.append("long multiplication")
     if re.search(r"\d\\frac", latex):
         found.append("mixed number")
     if re.search(r"<|>|\\bigcirc", latex):

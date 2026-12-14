@@ -768,6 +768,76 @@
     }
    ]
   },
+  "print-division-remainder.png": {
+   "kind": "printed",
+   "note": "KidsPlus (Niv Ravach), grade 3, division with remainder, the answer page: 16 in two columns, the remainder in brackets after the answer, as in 33 : 2 = 16 (1). The first answer is highlighted. Hebrew title. Numbered 1. to 16.",
+   "exercises": [
+    {
+     "latex": "33 \\div 2 = 16 \\; ( 1 )",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "24 \\div 7 = 3 \\; ( 3 )",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "30 \\div 7 = 4 \\; ( 2 )",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "40 \\div 9 = 4 \\; ( 4 )",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "32 \\div 8 = 4 \\; ( 0 )",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "37 \\div 5 = 7 \\; ( 2 )",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "49 \\div 9 = 5 \\; ( 4 )",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "75 \\div 8 = 9 \\; ( 3 )",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "50 \\div 6 = 8 \\; ( 2 )",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "22 \\div 4 = 5 \\; ( 2 )",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "25 \\div 6 = 4 \\; ( 1 )",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "45 \\div 7 = 6 \\; ( 3 )",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "65 \\div 9 = 7 \\; ( 2 )",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "34 \\div 5 = 6 \\; ( 4 )",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "45 \\div 6 = 7 \\; ( 3 )",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "61 \\div 7 = 8 \\; ( 5 )",
+     "layout": "horizontal"
+    }
+   ]
+  },
   "print-equal-fractions.png": {
    "kind": "printed",
    "note": "Equal fractions with a blank numerator, labelled with Hebrew letters.",
@@ -1154,6 +1224,60 @@
     }
    ]
   },
+  "print-long-multiplication-steps.png": {
+   "kind": "printed",
+   "note": "Math-Drills, 2-digit by 2-digit multiplication (A), large print, the answer page: 12 in three rows, each with two partial products in gray and the total in red under a second line. Thousands with a comma.",
+   "exercises": [
+    {
+     "latex": "\\begin{array}{r} 30 \\\\ \\times 69 \\\\ \\hline 270 \\\\ 1800 \\\\ \\hline 2070 \\end{array}",
+     "layout": "vertical"
+    },
+    {
+     "latex": "\\begin{array}{r} 24 \\\\ \\times 21 \\\\ \\hline 24 \\\\ 480 \\\\ \\hline 504 \\end{array}",
+     "layout": "vertical"
+    },
+    {
+     "latex": "\\begin{array}{r} 41 \\\\ \\times 43 \\\\ \\hline 123 \\\\ 1640 \\\\ \\hline 1763 \\end{array}",
+     "layout": "vertical"
+    },
+    {
+     "latex": "\\begin{array}{r} 95 \\\\ \\times 52 \\\\ \\hline 190 \\\\ 4750 \\\\ \\hline 4940 \\end{array}",
+     "layout": "vertical"
+    },
+    {
+     "latex": "\\begin{array}{r} 49 \\\\ \\times 99 \\\\ \\hline 441 \\\\ 4410 \\\\ \\hline 4851 \\end{array}",
+     "layout": "vertical"
+    },
+    {
+     "latex": "\\begin{array}{r} 73 \\\\ \\times 46 \\\\ \\hline 438 \\\\ 2920 \\\\ \\hline 3358 \\end{array}",
+     "layout": "vertical"
+    },
+    {
+     "latex": "\\begin{array}{r} 40 \\\\ \\times 31 \\\\ \\hline 40 \\\\ 1200 \\\\ \\hline 1240 \\end{array}",
+     "layout": "vertical"
+    },
+    {
+     "latex": "\\begin{array}{r} 75 \\\\ \\times 38 \\\\ \\hline 600 \\\\ 2250 \\\\ \\hline 2850 \\end{array}",
+     "layout": "vertical"
+    },
+    {
+     "latex": "\\begin{array}{r} 17 \\\\ \\times 45 \\\\ \\hline 85 \\\\ 680 \\\\ \\hline 765 \\end{array}",
+     "layout": "vertical"
+    },
+    {
+     "latex": "\\begin{array}{r} 59 \\\\ \\times 82 \\\\ \\hline 118 \\\\ 4720 \\\\ \\hline 4838 \\end{array}",
+     "layout": "vertical"
+    },
+    {
+     "latex": "\\begin{array}{r} 86 \\\\ \\times 64 \\\\ \\hline 344 \\\\ 5160 \\\\ \\hline 5504 \\end{array}",
+     "layout": "vertical"
+    },
+    {
+     "latex": "\\begin{array}{r} 81 \\\\ \\times 87 \\\\ \\hline 567 \\\\ 6480 \\\\ \\hline 7047 \\end{array}",
+     "layout": "vertical"
+    }
+   ]
+  },
   "print-mixed-addition.png": {
    "kind": "printed",
    "note": "Mixed numbers added, with an answer line.",
@@ -1292,6 +1416,96 @@
     }
    ]
   },
+  "print-negative-subtraction.png": {
+   "kind": "printed",
+   "note": "K5 Learning, grade 6, Subtraction of integers (a). 21 in three columns, with an answer line. Most start with a minus, and many have a minus right after the - sign, as in 3 - -14. Numbered 1. to 21.",
+   "exercises": [
+    {
+     "latex": "- 6 - 5 = \\square",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "- 3 - 8 = \\square",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "5 - 19 = \\square",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "- 7 - - 13 = \\square",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "- 5 - 8 = \\square",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "- 29 - - 21 = \\square",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "- 8 - - 5 = \\square",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "8 - - 8 = \\square",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "- 14 - - 19 = \\square",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "3 - - 14 = \\square",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "3 - - 13 = \\square",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "- 12 - - 24 = \\square",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "- 6 - 30 = \\square",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "- 4 - 3 = \\square",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "- 24 - - 22 = \\square",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "2 - - 2 = \\square",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "- 14 - - 4 = \\square",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "- 16 - - 27 = \\square",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "- 3 - - 2 = \\square",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "18 - - 5 = \\square",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "29 - - 24 = \\square",
+     "layout": "horizontal"
+    }
+   ]
+  },
   "print-order-of-operations.jpg": {
    "kind": "printed",
    "note": "Order of operations, grade 6, a small low-resolution image. No = anywhere.",
@@ -1358,6 +1572,98 @@
     },
     {
      "latex": "( \\frac{5}{12} + \\frac{1}{6} + \\frac{1}{3} ) \\div ( - \\frac{7}{12} - \\frac{1}{3} )",
+     "layout": "horizontal"
+    }
+   ]
+  },
+  "print-powers-order-of-operations.png": {
+   "kind": "printed",
+   "note": "K5 Learning, PEMDAS (5 terms) (f): 8 calculations with powers inside them, some on a bracket, as in (15 - 11)². No answer line.",
+   "exercises": [
+    {
+     "latex": "2 \\times 3 \\times ( 17 + 2 - 11 )^{2} =",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "17 \\times 12 - ( 15^{2} - 12 \\times 14 ) =",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "15 \\div 5 + ( 8^{2} \\times 12 - 15 ) =",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "16 \\div 4 + 2^{2} \\times ( 15 - 11 )^{2} =",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "18 \\times ( 15^{3} + 7 - 9 ) \\times 6 =",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "15 + ( 16^{2} \\div 8 ) - 2 \\times 18 =",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "( 5^{2} - 7 ) \\times 3 + 18 \\div 6 =",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "( 7^{3} - 2 \\times 12 ) \\times ( 15 - 11 ) \\div 2 =",
+     "layout": "horizontal"
+    }
+   ]
+  },
+  "print-powers.png": {
+   "kind": "printed",
+   "note": "K5 Learning, grade 6, Exponents with whole number bases (a). 12 powers in two columns, with an answer line. A small gap between each base and its exponent. Numbered 1. to 12.",
+   "exercises": [
+    {
+     "latex": "10^{1} = \\square",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "1^{8} = \\square",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "7^{4} = \\square",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "10^{9} = \\square",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "2^{6} = \\square",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "7^{1} = \\square",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "10^{3} = \\square",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "10^{8} = \\square",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "0^{4} = \\square",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "7^{6} = \\square",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "9^{6} = \\square",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "3^{1} = \\square",
      "layout": "horizontal"
     }
    ]

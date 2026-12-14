@@ -27,12 +27,12 @@ To see the same thing symbol by symbol, between two models: `training/shortfall.
 
 | | |
 |---|---|
-| `photos/` | 30 photos: printed worksheets (also fractions added and subtracted, mixed numbers, comparisons, estimation, decimals, long division and chains with several `=`), a child's handwritten pages, one photographed from several sides, a worksheet on a screen, and one drawn for testing |
+| `photos/` | 35 photos: printed worksheets (also fractions added and subtracted, mixed numbers, comparisons, estimation, decimals, long division, chains with several `=`, negative numbers, powers, division with remainder and long multiplication with its steps), a child's handwritten pages, one photographed from several sides, a worksheet on a screen, and one drawn for testing |
 | `answers.json` | every exercise on every photo, as msm-ocr should write it in LaTeX, and its layout. Exercises cut off at the edge of a photo are left out |
 | `baseline.json` | how each exercise did when the benchmark was last saved, for CI |
 | `releases.json` | the results of every release, on the photos of its day: the tables below |
 
-Some exercises are there because msm-ocr can't read them yet: powers, square brackets, negative numbers and fractions inside fractions. They show what's left to do. See the [roadmap](roadmap.md).
+Some exercises are there because msm-ocr can't read them yet: square brackets and fractions inside fractions. They show what's left to do. See the [roadmap](roadmap.md).
 
 ## How it scores
 

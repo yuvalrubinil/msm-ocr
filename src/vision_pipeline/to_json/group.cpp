@@ -52,6 +52,7 @@ public:
         for (const Token& k : t)
             if (k.ch == '-' && k.w > 2 * H) tilts.push_back(k.angle);
         tilt = std::tan(median(tilts, 0) * kRad);
+        tallBrackets();
         divisions();
         verticals();
         horizontals();
@@ -68,6 +69,24 @@ private:
     std::vector<Exercise> out;
     std::map<int, char> bars;  // bars that aren't a minus: '_' a line, '/' a fraction bar
     double H = 40, tilt = 0;  // digit height; the page's slope
+
+    // Brackets around fractions are as tall as the fractions, a shape the CNN doesn't know: a tall, thin glyph it
+    // couldn't name, beside a fraction bar. A "(" if the bar is on its right, a ")" if on its left.
+    void tallBrackets() {
+        for (Token& k : t) {
+            bool tall = k.h > H * 2.4 && k.h < H * 4.5 && k.w < k.h * .35;
+            if (!tall || (k.ch != '#' && k.confidence > .6)) continue;
+            double mid = k.y + k.h / 2, left = H * 9, right = H * 9;
+            for (const Token& b : t) {
+                if (b.ch != '-' || b.w < H * .6 || std::abs(b.y + b.h / 2 - mid) > k.h * .25) continue;
+                double after = b.x - (k.x + k.w), before = k.x - (b.x + b.w);
+                if (after > -k.w * .5 && after < right) right = after;
+                if (before > -k.w * .5 && before < left) left = before;
+            }
+            if (std::min(left, right) > H * 2.5) continue;
+            k.ch = right < left ? '(' : ')', k.confidence = std::max(k.confidence, .9f);
+        }
+    }
 
     double cx(int i) const { return t[i].x + t[i].w / 2; }
     double cy(int i) const { return t[i].y + t[i].h / 2; }
@@ -279,6 +298,8 @@ private:
         std::vector<std::pair<int, int>> brackets;  // around each row: "(" and ")", or -1
         std::vector<int> answer;
         bool unknown = false;                // the answer is a "?"
+        int line2 = -1;                      // a long multiplication's second line, under its partial products
+        std::vector<std::vector<int>> partials;  // top first
     };
 
     // Position relative to the middle of a line: along it, and down from it.
@@ -325,6 +346,7 @@ private:
             if (t[i].ch == '-' && t[i].w > H * 1.1 && std::abs(t[i].angle) < 22 && !isBlank(i)) lines.push_back(i);
         std::sort(lines.begin(), lines.end(), [&](int a, int b) { return cy(a) < cy(b); });
         for (int line : lines) {
+            if (used[line]) continue;
             Vertical e;
             e.line = line;
             std::vector<double> near;
@@ -361,6 +383,7 @@ private:
         // Only now that every operand is taken, whatever is left under a line is its answer.
         for (Vertical& e : all) {
             double mid;
+            if (longMultiplication(e)) continue;
             e.answer = row(e.line, e.h, 0, 1, e.h * 1.5, mid, 1.3);
             if (!e.answer.empty() && !belongs(e, e.answer)) e.answer.clear();
             for (int i : e.answer) used[i] = true;
@@ -382,6 +405,47 @@ private:
             }
             emit(e);
         }
+    }
+
+    //      47
+    //    × 23     A multiplier of two digits or more: under the line, a partial product for each digit, then a
+    //    ----     second line and the total.
+    //     141
+    //     940
+    //    ----
+    //    1081
+    bool longMultiplication(Vertical& e) {
+        if (t[e.op].ch != '*' || e.rows[0].size() < 2) return false;
+        const double h = e.h, half = t[e.line].w / 2;
+        double u, v, end;
+        place(e.line, e.rows[0].back(), end, v);
+        // The second line: level, below, and ending where the first one does or the numbers do.
+        int line2 = -1;
+        double best = h * 1.8 * (e.rows[0].size() + 1);
+        for (int i = 0; i < int(t.size()); i++) {
+            if (used[i] || t[i].ch != '-' || t[i].w < h * 1.5 || std::abs(t[i].angle - t[e.line].angle) > 8) continue;
+            place(e.line, i, u, v);
+            double right = u + t[i].w / 2;
+            if (v > h * 1.2 && v < best && (std::abs(right - half) < h * 1.2 || std::abs(right - end) < h * 1.2)) best = v, line2 = i;
+        }
+        if (line2 < 0) return false;
+        // Rows between the lines, top first.
+        std::vector<std::vector<int>> partials;
+        double from = 0, mid;
+        for (;;) {
+            auto r = row(e.line, h, from, 1, h * 1.9, mid, 1.3);
+            if (r.empty() || mid > best - h * .4) break;
+            partials.push_back(r);
+            from = mid + h * .35;
+        }
+        if (partials.size() < 2 || partials.size() > e.rows[0].size()) return false;
+        e.line2 = line2, e.partials = partials;
+        used[line2] = true;
+        for (auto& r : partials)
+            for (int i : r) used[i] = true;
+        e.answer = row(line2, h, 0, 1, h * 1.5, mid, 1.3);
+        for (int i : e.answer) used[i] = true;
+        return true;
     }
 
     // A "(" right before a row and a ")" right after it, level with it: "+ (18)". Both, or neither.
@@ -466,6 +530,12 @@ private:
         x.operators.assign(x.operands.size() - 1, std::string(1, t[e.op].ch));
         x.answer = number(e.answer);
         x.parts.push_back({Part::Equals, "", "", "", boxOf({e.line})});
+        if (e.line2 >= 0) {
+            bars[e.line2] = '_';
+            for (auto& r : e.partials) x.parts.push_back(numberPart(r)), all.insert(all.end(), r.begin(), r.end());
+            x.parts.push_back({Part::Equals, "", "", "", boxOf({e.line2})});
+            all.push_back(e.line2);
+        }
         if (!e.answer.empty()) x.parts.push_back(numberPart(e.answer));
         all.push_back(e.line);
         all.insert(all.end(), e.answer.begin(), e.answer.end());
@@ -476,8 +546,16 @@ private:
     static std::string calculationLatex(const std::string& v) {
         std::string s, number;
         auto add = [&](const std::string& w) { s += (s.empty() ? "" : " ") + w; };
-        for (char c : v) {
+        for (size_t i = 0; i < v.size(); i++) {
+            char c = v[i];
             if (isDigit(c) || c == '.') { number += c; continue; }
+            if (c == '^') {  // an exponent: "3^2" is 3^{2}
+                std::string e;
+                while (i + 1 < v.size() && isDigit(v[i + 1])) e += v[++i];
+                if (!number.empty()) add(number), number.clear();
+                s += "^{" + e + "}";
+                continue;
+            }
             if (!number.empty()) add(number), number.clear();
             add(c == '*' ? "\\times" : c == '/' ? "\\div" : c == '_' ? "\\square" : std::string(1, c));
         }
@@ -497,14 +575,15 @@ private:
             s = "\\begin{array}{r}";
             for (size_t i = 0; i < x.parts.size(); i++) {
                 const Part& p = x.parts[i];
+                bool below = i > 0 && x.parts[i - 1].type == Part::Number && p.type == Part::Number;  // partial products
                 if (p.type == Part::Equals) s += " \\\\ \\hline";
                 else if (p.type == Part::Operator) s += " \\\\ " + op(p.value);
-                else s += " " + p.value;
+                else s += (below ? " \\\\ " : " ") + p.value;
             }
             return s + " \\end{array}";
         }
         for (const Part& p : x.parts) {
-            if (!s.empty()) s += " ";
+            if (!s.empty() && p.type != Part::Power) s += " ";
             switch (p.type) {
                 case Part::Number: s += p.value; break;
                 case Part::Fraction: s += p.value + "\\frac{" + orBlank(p.numerator) + "}{" + orBlank(p.denominator) + "}"; break;
@@ -513,15 +592,19 @@ private:
                 case Part::Compare: s += p.value.empty() ? "\\bigcirc" : p.value; break;
                 case Part::Blank: s += "\\square"; break;
                 case Part::Bracket: s += p.value; break;
+                case Part::Power: s += "^{" + p.value + "}"; break;
+                case Part::Remainder: s += "\\; ( " + (p.value.empty() ? std::string("\\square") : p.value) + " )"; break;
             }
         }
         return s;
     }
 
     void finish(Exercise& x, const std::vector<int>& tokens) {
-        for (const Part& p : x.parts) {
+        for (size_t i = 0; i < x.parts.size(); i++) {
+            const Part& p = x.parts[i];
             auto orBlank = [](const std::string& v) { return v.empty() ? std::string("_") : v; };
-            x.text += p.type == Part::Equals ? (p.value == "~" ? "~" : "=") : p.type == Part::Compare ? (p.value.empty() ? "?" : p.value) : p.type == Part::Blank ? "_" : p.type == Part::Fraction ? (p.value.empty() ? "" : p.value + " ") + wrap(orBlank(p.numerator)) + "/" + wrap(orBlank(p.denominator)) : p.value;
+            if (i > 0 && p.type == Part::Number && x.parts[i - 1].type == Part::Number) x.text += "+";  // partial products
+            x.text += p.type == Part::Equals ? (p.value == "~" ? "~" : "=") : p.type == Part::Compare ? (p.value.empty() ? "?" : p.value) : p.type == Part::Blank ? "_" : p.type == Part::Power ? "^" + p.value : p.type == Part::Remainder ? "(" + orBlank(p.value) + ")" : p.type == Part::Fraction ? (p.value.empty() ? "" : p.value + " ") + wrap(orBlank(p.numerator)) + "/" + wrap(orBlank(p.denominator)) : p.value;
         }
         x.latex = latex(x);
         x.confidence = 1;
@@ -623,6 +706,7 @@ private:
             items.push_back(f);
         }
         boxOverBar(items);
+        powers(items);
         for (int i = 0; i < int(t.size()); i++) {
             const Token& k = t[i];
             if (used[i] || k.ch == ',') continue;
@@ -634,6 +718,47 @@ private:
             items.push_back({c, k.x, k.y, k.w, k.h, {i}, ""});
         }
         for (auto& chain : chains(items)) parse(chain);
+    }
+
+    // An exponent, the 3 of 2³: small digits right after a digit or a ")", their top level with its top or higher,
+    // their bottom no lower than its middle. One item, '^', with the exponent as its text.
+    void powers(std::vector<Item>& items) {
+        auto isBase = [&](int i) { return isDigit(t[i].ch) || t[i].ch == ')'; };
+        auto small = [&](int i, double h) { return !used[i] && isDigit(t[i].ch) && t[i].h < h * .75 && t[i].h > h * .3; };
+        for (int b = 0; b < int(t.size()); b++) {
+            if (!isBase(b) || (isDigit(t[b].ch) && t[b].h < H * .8)) continue;
+            // A bracket is taller than a digit: measure against the digits.
+            double h = t[b].ch == ')' ? std::min(t[b].h, H) : t[b].h, top = t[b].ch == ')' ? t[b].y + (t[b].h - h) / 2 : t[b].y;
+            double mid = top + h / 2;
+            int first = -1;
+            double least = h * .6;
+            for (int i = 0; i < int(t.size()); i++) {
+                if (i == b || !small(i, h)) continue;
+                double gap = t[i].x - t[b].x - t[b].w;
+                bool raised = t[i].y + t[i].h < mid + h * .12 && t[i].y < top + h * .2 && t[i].y > top - h * .7;
+                if (raised && gap > -h * .15 && gap < least) least = gap, first = i;
+            }
+            if (first < 0) continue;
+            std::vector<int> e{first};
+            for (bool more = true; more;) {  // more digits, as in 10¹²
+                more = false;
+                const Token& last = t[e.back()];
+                for (int i = 0; i < int(t.size()); i++) {
+                    if (std::find(e.begin(), e.end(), i) != e.end() || !small(i, h)) continue;
+                    double gap = t[i].x - last.x - last.w;
+                    if (gap > -last.h * .2 && gap < last.h * .5 && std::abs(cy(i) - cy(e.back())) < last.h * .3) {
+                        e.push_back(i), more = true;
+                        break;
+                    }
+                }
+            }
+            // Across, the exponent; up and down, its base's row too, so it chains with what follows: "2³ = 8".
+            Box box = boxOf(e);
+            double y0 = std::min(double(box.y), top), y1 = std::max(double(box.y + box.h), top + h);
+            Item p{'^', double(box.x), y0, double(box.w), y1 - y0, e, number(e)};
+            for (int i : e) used[i] = true;
+            items.push_back(p);
+        }
     }
 
     // A box for a missing numerator that touches its fraction bar comes as one symbol, a "?", with the denominator right
@@ -802,13 +927,27 @@ private:
             size_t j = k + 1;
             if (!expression(s, j, v) || j >= s.size() || s[j].ch != ')') return false;
             v = "(" + v + ")", k = j + 1;
+            exponent(s, k, v, s[j]);
             return true;
         }
         if (s[k].ch == 'F') return v = s[k++].text, true;
         if (!isDigit(s[k].ch)) return false;
         v.clear();
-        while (k < s.size() && (isDigit(s[k].ch) || s[k].ch == '.')) v += s[k++].ch;
+        const Item base = s[k];
+        while (k < s.size() && (isDigit(s[k].ch) || s[k].ch == '.') && !raised(s[k], base)) v += s[k++].ch;
+        exponent(s, k, v, base);
         return true;
+    }
+
+    // Small digits up by the top of a number or a bracket, as in a fraction's "9 ÷ 3²": its exponent.
+    static bool raised(const Item& m, const Item& base) {
+        double h = std::min(base.h, base.ch == ')' ? base.h * .75 : base.h), top = base.y + (base.h - h) / 2;
+        return isDigit(m.ch) && m.h < h * .75 && m.h > h * .3 && m.y + m.h < top + h * .62 && m.y > top - h * .7;
+    }
+    static void exponent(const std::vector<Item>& s, size_t& k, std::string& v, const Item& base) {
+        std::string e;
+        while (k < s.size() && raised(s[k], base)) e += s[k++].ch;
+        if (!e.empty()) v += "^" + e;
     }
 
     // A bracket with no partner, right against a digit, is a 1: "(2+3)" needs both. So is a '/' without a number
@@ -944,6 +1083,19 @@ private:
         }
     }
 
+    // A minus that is a number's sign, as in "-6 - 5" or "3 - -14", becomes 'm'. It comes first, or after an
+    // operator, "(" or "=", and it's short and right against the number or bracket after it.
+    void signs(std::vector<Item>& s) const {
+        for (size_t k = 0; k + 1 < s.size(); k++) {
+            const Item &m = s[k], &next = s[k + 1];
+            if (m.ch != '-' || m.w > H * 1.2) continue;
+            char before = k > 0 ? s[k - 1].ch : 0;
+            bool after = k == 0 || isOperator(before) || before == '(' || before == '=' || before == '<' || before == '>';
+            bool number = isDigit(next.ch) || next.ch == '(' || next.ch == 'F';
+            if (after && number && next.x - m.right() < H * .6) s[k].ch = 'm';
+        }
+    }
+
     void read(std::vector<Item>& s) {
         auto isNum = [&](size_t i) { return i < s.size() && (isDigit(s[i].ch) || s[i].ch == 'F'); };
         tidy(s);
@@ -957,6 +1109,7 @@ private:
             return true;
         };
         circles(s);
+        signs(s);
         for (size_t start = 0; start < s.size();) {
             size_t i = start, end;
             Exercise x;
@@ -974,9 +1127,19 @@ private:
                     continue;
                 }
             }
+            // An exponent after a number or a bracket: "15^2".
+            auto power = [&](size_t& k, std::string& v) {
+                if (is(k, '^')) v += "^" + s[k++].text;
+            };
             // A missing number: a "?" or a line next to an operator, as in "6*?=42" or "?+5=12".
             // Or a whole calculation in brackets: "(4+9)", which is one operand.
             std::function<bool(size_t&, std::string&)> operand = [&](size_t& k, std::string& v) {
+                if (is(k, 'm')) {  // a negative number, or a minus before a bracket: "-6", "-(4+9)"
+                    size_t j = k + 1;
+                    if (!operand(j, v) || v == "_") return false;
+                    v = "-" + v, k = j;
+                    return true;
+                }
                 if (is(k, '(')) {
                     size_t j = k + 1;
                     std::string inner, w;
@@ -989,10 +1152,11 @@ private:
                     }
                     if (!is(j, ')')) return false;
                     v = "(" + inner + ")", k = j + 1;
+                    power(k, v);
                     return true;
                 }
                 if (isBlank(k) && (isOp(k + 1) || (k > 0 && isOp(k - 1)))) return v = "_", k++, true;
-                return num(k, v);
+                return num(k, v) && (power(k, v), true);
             };
             if (!operand(i, text)) { start++; continue; }
             x.operands.push_back(text);
@@ -1031,7 +1195,11 @@ private:
                 start++;
                 continue;
             }
-            if (x.operators.empty()) {
+            // A power on its own is a calculation too, with an "=": "2^3 = 8".
+            bool lonePower = x.operators.empty() && x.operands[0].find('^') != std::string::npos && is(i, '=');
+            // So is a minus before a bracket: "-(4^2-3^2)".
+            bool negated = x.operators.empty() && x.operands[0].rfind("-(", 0) == 0;
+            if (x.operators.empty() && !lonePower && !negated) {
                 // Nothing to calculate, but equal fractions: "15/45 = 3/9". Or rounding: "0.1 ≈ 0.12".
                 size_t j = i + 1, after = j;
                 bool fraction = is(start, 'F') || is(j, 'F') || isApprox(s, i), whole = false;
@@ -1083,6 +1251,18 @@ private:
                     if (!is(j, '=')) break;
                     i = end = j + 1;
                 }
+                // A division's remainder, in brackets after its answer: "47:5 = 9 (2)", or blank, "47:5 = __ (__)".
+                bool division = std::find(x.operators.begin(), x.operators.end(), "/") != x.operators.end();
+                size_t k = end + 1;
+                std::string rest;
+                bool number = num(k, rest);
+                if (!number && isBlank(k)) rest = "_", k++;
+                bool plain = x.answer.find_first_of("+-*/(^=") == std::string::npos;
+                if (division && plain && is(end, '(') && !rest.empty() && rest.find('/') == std::string::npos && is(k, ')')) {
+                    x.remainder = rest == "_" ? "" : rest;
+                    s[end].ch = 'r', s[k].ch = 'R';
+                    end = k + 1;
+                }
             } else if (start > 0 && s[start - 1].ch == '=') {
                 // Answer on the left: "? = 23*4".
                 equals = true;
@@ -1096,7 +1276,7 @@ private:
             auto missing = [](const std::string& o) { return o == "_"; };
             size_t blanks = std::count_if(x.operands.begin(), x.operands.end(), missing);
             if (blanks == x.operands.size()) { start = std::max(end, start + 1); continue; }
-            bool clear = !blanks && std::all_of(x.operators.begin(), x.operators.end(), [](const std::string& o) { return o == "+" || o == "*"; });
+            bool clear = !blanks && !negated && std::all_of(x.operators.begin(), x.operators.end(), [](const std::string& o) { return o == "+" || o == "*"; });
             for (size_t k = first; k < end; k++)
                 for (int id : s[k].tokens) clear = clear && confidenceOf(id) >= .5;
             if (equals || clear) add(x, s, first, end);
@@ -1130,10 +1310,22 @@ private:
                 x.parts.push_back({Part::Blank, "", "", "", boxOf(m.tokens)});
             } else if (m.ch == 'O' || m.ch == '<' || m.ch == '>') {
                 x.parts.push_back({Part::Compare, m.ch == 'O' ? "" : std::string(1, m.ch), "", "", boxOf(m.tokens)});
+            } else if (m.ch == 'r') {  // a remainder, up to its 'R': "(2)"
+                std::vector<int> mine = m.tokens;
+                std::string value;
+                for (k++; k < end; k++) {
+                    all.insert(all.end(), s[k].tokens.begin(), s[k].tokens.end());
+                    mine.insert(mine.end(), s[k].tokens.begin(), s[k].tokens.end());
+                    if (s[k].ch == 'R') break;
+                    if (isDigit(s[k].ch) || s[k].ch == '.') value += s[k].ch;
+                }
+                x.parts.push_back({Part::Remainder, value, "", "", boxOf(mine)});
+            } else if (m.ch == '^') {
+                x.parts.push_back({Part::Power, m.text, "", "", boxOf(m.tokens)});
             } else if (m.ch == '(' || m.ch == ')') {
                 x.parts.push_back({Part::Bracket, std::string(1, m.ch), "", "", boxOf(m.tokens)});
             } else {
-                x.parts.push_back({Part::Operator, std::string(1, m.ch), "", "", boxOf(m.tokens)});
+                x.parts.push_back({Part::Operator, m.ch == 'm' ? "-" : std::string(1, m.ch), "", "", boxOf(m.tokens)});
             }
         }
         for (int id : all) used[id] = true;
