@@ -344,6 +344,12 @@ int main() {
         Page p = frac(frac(tall(Page(), 100), "1", "2", 134).put("+", 182, 108), "1", "3", 226);
         p = tall(p, 270).put("*2=", 304, 100);
         check("tall brackets around fractions", {"(1/2+1/3)*2="}, p);
+        // A power of a tall bracket: its exponent up by the bracket's top, nearly digit-sized.
+        Page q = frac(tall(Page(), 100), "3", "5", 134);
+        q = tall(q, 182).raised("2", 208, 55);
+        q.tokens.back().y = 50, q.tokens.back().h = 30, q.tokens.back().w = 20;
+        q.put("=", 250, 100);
+        check("power of a tall bracket", {"(3/5)^2="}, q);
     }
     // A division's remainder, in brackets after the answer.
     check("remainder", {"47/5=9(2)"}, Page().put("47:5=9(2)", 100, 100));

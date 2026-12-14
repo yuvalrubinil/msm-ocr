@@ -724,18 +724,21 @@ private:
     // their bottom no lower than its middle. One item, '^', with the exponent as its text.
     void powers(std::vector<Item>& items) {
         auto isBase = [&](int i) { return isDigit(t[i].ch) || t[i].ch == ')'; };
-        auto small = [&](int i, double h) { return !used[i] && isDigit(t[i].ch) && t[i].h < h * .75 && t[i].h > h * .3; };
+        auto small = [&](int i, double h, double most = .75) { return !used[i] && isDigit(t[i].ch) && t[i].h < h * most && t[i].h > h * .3; };
         for (int b = 0; b < int(t.size()); b++) {
             if (!isBase(b) || (isDigit(t[b].ch) && t[b].h < H * .8)) continue;
-            // A bracket is taller than a digit: measure against the digits.
-            double h = t[b].ch == ')' ? std::min(t[b].h, H) : t[b].h, top = t[b].ch == ')' ? t[b].y + (t[b].h - h) / 2 : t[b].y;
+            // A bracket is taller than a digit: measure against the digits. One as tall as the fractions in it has its
+            // exponent up by its top: "(3/5)²".
+            bool tall = t[b].ch == ')' && t[b].h > H * 1.6;
+            double h = t[b].ch == ')' ? std::min(t[b].h, H) : t[b].h, top = tall ? t[b].y : t[b].ch == ')' ? t[b].y + (t[b].h - h) / 2 : t[b].y;
             double mid = top + h / 2;
             int first = -1;
             double least = h * .6;
+            // By a tall bracket the exponent may be nearly digit-sized, and stick up past its top.
             for (int i = 0; i < int(t.size()); i++) {
-                if (i == b || !small(i, h)) continue;
+                if (i == b || !small(i, h, tall ? .92 : .75)) continue;
                 double gap = t[i].x - t[b].x - t[b].w;
-                bool raised = t[i].y + t[i].h < mid + h * .12 && t[i].y < top + h * .2 && t[i].y > top - h * .7;
+                bool raised = t[i].y + t[i].h < mid + h * .12 && t[i].y < top + h * .2 && t[i].y > top - h * (tall ? 1 : .7);
                 if (raised && gap > -h * .15 && gap < least) least = gap, first = i;
             }
             if (first < 0) continue;
@@ -754,7 +757,7 @@ private:
             }
             // Across, the exponent; up and down, its base's row too, so it chains with what follows: "2³ = 8".
             Box box = boxOf(e);
-            double y0 = std::min(double(box.y), top), y1 = std::max(double(box.y + box.h), top + h);
+            double y0 = std::min(double(box.y), t[b].y), y1 = std::max(double(box.y + box.h), double(t[b].y + t[b].h));
             Item p{'^', double(box.x), y0, double(box.w), y1 - y0, e, number(e)};
             for (int i : e) used[i] = true;
             items.push_back(p);

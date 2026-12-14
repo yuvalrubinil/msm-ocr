@@ -32,14 +32,13 @@ Sorted by importance: how often the form appears on worksheets, and in how many 
 | 22 | ⬜ | Ratio | `3 : 5 = 6 : 10` | 6 | `:` is read as `÷` | Hard to tell apart from division; low priority |
 | 23 | ✅ | Estimation `≈` | `608 + 391 ≈ 1000`, `___ ≈ 0.43`, `7/9 ≈ ___` | 5–6 | Reads it, LaTeX `\approx`; a `≈` key in the editor | |
 | 24 | ⬜ | Square brackets | `30 + 2 × [7 − 32 ÷ (5 − 1)]` | 6 | `[` `]` aren't CNN classes | CNN classes `[` `]`; grouping treats them like `( )` |
-| 25 | 🟡 | **Big brackets around fractions**, fractions in fractions | `(5/12 + 1/6 + 1/3) ÷ (−7/12 − 1/3)`, `(9 ÷ 3² / (2 + 3) + 1 / (4 ÷ 2)) ÷ (1/5 + 1/2)` | 6 | Reads it in sharp photos: a tall glyph the CNN can't name, beside a fraction bar, is a bracket. Fails on the phone: in its small frames the thin bracket breaks into pieces, and so do thin digits (the `2` of `12` reads as `7` and a minus) | High priority. cv: keep thin, faint strokes in one piece. Then maybe a CNN class for tall brackets. Test on paper, not only on a screen |
+| 25 | ✅ | **Big brackets around fractions**, fractions in fractions | `(5/12 + 1/6 + 1/3) ÷ (−7/12 − 1/3)`, `(3/5)² ÷ (5/8 − 4/9)`, `(9 ÷ 3² / (2 + 3) + 1 / (4 ÷ 2)) ÷ (1/5 + 1/2)` | 6 | Reads it: a tall glyph the CNN can't name, beside a fraction bar, is a bracket, with its power (`(3/5)^{2}`). On the phone, photos of a screen can still break a thin bracket into pieces | Later, if needed: a CNN class for tall brackets, and cv that keeps thin, faint strokes in one piece |
 | 26 | ⬜ | Repeating decimals | `0.3̄`, `0.1̄6̄` | 5–6 | Not read | A small bar over digits. Low priority |
 
 ## Order of work
 
-1. **Big brackets around fractions** (#25): high priority. cv first, so thin strokes don't break in the phone's frames.
-2. **Percent** (#19) and **square brackets** (#24): add the new CNN classes in one retrain.
-3. The rest when apps ask for them.
+1. **Percent** (#19) and **square brackets** (#24): add the new CNN classes in one retrain.
+2. The rest when apps ask for them.
 
 ## Far future: reading text
 

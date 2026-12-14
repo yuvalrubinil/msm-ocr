@@ -4,6 +4,63 @@ What changed in each version, for app developers. The format is [Keep a Changelo
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-14
+
+### Added
+
+- **Negative numbers:** a minus at the start, or right after `(`, `=` or an operator, is a sign: `- 6 - 5 = \square`, `3 - - 14 =`, `( - 3 )^{2}`. A minus before a bracket on its own, `- ( 4^{2} - 3^{2} )`, is shown on a tap.
+- **Powers:** a small raised digit after a number or a `)` is a power: `2^{3} = 8`, `( 15 - 11 )^{2}`, `( \frac{3}{5} )^{2}`, and inside a fraction's calculation: `\frac{9 \div 3^{2}}{2 + 3}`.
+- **Division with a remainder** in brackets after the answer: `33 \div 2 = 16 \; ( 1 )`. A blank remainder is `\; ( \square )`.
+- **Long multiplication with its steps:** the partial products between the two lines, then the total: `\begin{array}{r} 47 \\ \times 23 \\ \hline 141 \\ 940 \\ \hline 1081 \end{array}`. Steps printed in gray are read too.
+- **Big brackets around fractions:** brackets as tall as the fractions in them, as in `( \frac{5}{12} + \frac{1}{6} ) \div ( - \frac{7}{12} - \frac{1}{3} )`, with their powers.
+
+### Changed
+
+- If your app reads the LaTeX itself: expect `^{…}` for a power, `\;` before a remainder, a `-` right before a number as its sign, and two `\hline` rows in a long multiplication.
+
+### Fixed
+
+- Thin answer lines, 1 px wide in printed PDFs, are no longer dropped: `5^{2} = \square`.
+- A `:` with tiny dots, and a `÷` with tiny dots, are no longer read as a minus or missed.
+
+### Known limitations
+
+- The check screen and keypad show a power flat, `5 ^ 2`, and a remainder's `\;` as `;`.
+- Photos of a screen: on the phone, thin brackets around fractions may break into pieces and not be read.
+- A `÷` printed as one merged shape, as in some fonts, may be read as `×` or missed.
+- A remainder written with ש' or שארית instead of brackets isn't read yet.
+
+### Benchmark
+
+396 exercises on 37 real photos ([how it's scored](docs/benchmark.md)), compared with the release before, both run on the same photos:
+
+| type | exercises | right | with a tap |
+|---|---:|---:|---:|
+| all | 396 | 88% 🟢 +17 | 91% 🟢 +20 |
+| printed | 370 | 89% 🟢 +18 | 93% 🟢 +21 |
+| horizontal | 299 | 85% 🟢 +19 | 90% 🟢 +22 |
+| fraction | 166 | 86% 🟢 +2 | 92% 🟢 +8 |
+| blank | 126 | 93% 🟢 +26 | 93% 🟢 +26 |
+| no = | 95 | 77% 🟢 +5 | 91% 🟢 +17 |
+| brackets | 76 | 70% 🟢 +30 | 83% 🟢 +43 |
+| vertical | 68 | 94% 🟢 +18 | 94% 🟢 +18 |
+| several operations | 67 | 60% 🟢 +12 | 79% 🟢 +28 |
+| comparison | 58 | 98% | 98% |
+| mixed number | 48 | 83% | 83% |
+| power | 38 | 53% 🟢 +53 | 79% 🟢 +79 |
+| long division | 29 | 100% | 100% |
+| handwritten | 26 | 69% | 69% |
+| negative number | 23 | 87% 🟢 +87 | 91% 🟢 +91 |
+| remainder | 16 | 94% 🟢 +94 | 94% 🟢 +94 |
+| brackets around fractions | 15 | 27% 🟢 +27 | 93% 🟢 +93 |
+| several = | 14 | 64% | 64% |
+| long multiplication | 12 | 100% 🟢 +100 | 100% 🟢 +100 |
+| estimation | 7 | 100% | 100% |
+| calculation in a fraction | 6 | 67% | 67% |
+| square brackets | 1 | 0% | 0% |
+
+Extra exercises, that aren't on the photos: 6 🟢 -1
+
 ## [0.3.0] - 2026-12-14
 
 ### Added
@@ -150,7 +207,8 @@ npm install msm-ocr@next
 
 Extra exercises, that aren't on the photos: 3 🟢 -8.
 
-[Unreleased]: https://github.com/yuvalrubinil/msm-ocr/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/yuvalrubinil/msm-ocr/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/yuvalrubinil/msm-ocr/releases/tag/v0.4.0
 [0.3.0]: https://github.com/yuvalrubinil/msm-ocr/releases/tag/v0.3.0
 [0.2.0]: https://github.com/yuvalrubinil/msm-ocr/releases/tag/v0.2.0
 [0.1.0-rc.1]: https://github.com/yuvalrubinil/msm-ocr/releases/tag/v0.1.0-rc.1

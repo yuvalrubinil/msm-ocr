@@ -8,7 +8,7 @@ A camera screen that other developers add to their app. They open it, the user s
 | **Swift** | `MathScanner { exercises in }` | [iOS](../src/sdk/ios/README.md), not built on a Mac yet |
 | **React Native** | `const exercises = await scanMath()` | [React Native](../src/sdk/react-native/README.md) |
 
-Each exercise has its `latex`, and `edited`: did the user change what was read?
+Each exercise has its `latex`, and `edited`: did the user change what was read? The LaTeX is described in [to_json](to_json.md). For now the check screen draws a power flat, `5 ^ 2`, and a remainder's `\;` as `;`.
 
 ## What the user sees
 

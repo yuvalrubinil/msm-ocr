@@ -102,6 +102,8 @@ def types_of(exercise, kind):
         found.append("calculation in a fraction")
     if "(" in latex:
         found.append("brackets")
+    if re.search(r"\(( -)? \\frac|\\frac\{[^{}]*\}\{[^{}]*\} \)", latex):
+        found.append("brackets around fractions")
     if "[" in latex:
         found.append("square brackets")
     if "^" in latex:

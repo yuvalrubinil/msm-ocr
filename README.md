@@ -32,7 +32,7 @@ A ready-made scanner for your app, for Kotlin, Swift and React Native.
 - **Private:** reads everything on the phone. No server, no account, no internet.
 - **Ready-made:** the camera, the editor and the list are included, in light and dark mode. You write a few lines.
 - **Forgiving:** users can fix a wrong digit before your app gets it.
-- **Print and handwriting:** `+ − × ÷`, brackets, fractions, mixed numbers, decimals, missing numbers (`6 × ? = 42`), comparisons (`3/4 ○ 2/3`), estimation (`608 + 391 ≈ 1000`), vertical exercises and long division.
+- **Print and handwriting:** `+ − × ÷`, brackets, fractions, mixed numbers, decimals, negative numbers, powers (`2³`), missing numbers (`6 × ? = 42`), comparisons (`3/4 ○ 2/3`), estimation (`608 + 391 ≈ 1000`), division with a remainder (`47 : 5 = 9 (2)`), vertical exercises, long multiplication with its steps and long division.
 
 ## Quick start
 
@@ -94,7 +94,7 @@ photo  →  cv                →  cnn              →  to_json            → 
 
 [Read more](docs/how_it_works.md): [cv](docs/cv.md), [cnn](docs/cnn.md), [the dataset](docs/dataset.md), [to_json](docs/to_json.md), the [SDK](docs/sdk.md) and [the benchmark](docs/benchmark.md), a page each.
 
-**Good to know:** msm-ocr reads what's written, and doesn't check the answers. It doesn't read remainders, powers, percent, negative numbers, letters or word problems yet: see the [roadmap](docs/roadmap.md).
+**Good to know:** msm-ocr reads what's written, and doesn't check the answers. It doesn't read percent, square brackets, letters or word problems yet: see the [roadmap](docs/roadmap.md).
 
 ## Development
 

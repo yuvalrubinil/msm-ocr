@@ -15,7 +15,7 @@ The result is a black and white picture of only the ink.
 ## Cut it into pieces (`find.cpp`)
 
 1. **Find:** ink that touches is one piece.
-2. **Fix:** cut long lines loose from digits, separate blurry neighbors, join broken strokes.
+2. **Fix:** cut long lines loose from digits, separate blurry neighbors, join broken strokes. Keep what's a little too pale to be ink but clearly meant: a thin answer line after `=`, the tiny dots of a `:` or `÷` in small print, and gray digits under a line, such as the steps of a long multiplication.
 3. **Recognize the easy ones by shape:** `−`, `=`, `÷`, `:`, dots, commas and long lines. The CNN never sees these.
    Two wavy strokes, one above the other, aren't `=` but `≈`: they stay one glyph, for the CNN. A stroke is wavy if it strays from a smooth curve by more than 1.5% of its width.
 4. **Throw away** specks, frames and drawings. A small printed box (□) isn't a frame: it stays one glyph.

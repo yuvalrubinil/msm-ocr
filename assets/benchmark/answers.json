@@ -1000,6 +1000,70 @@
     }
    ]
   },
+  "print-fraction-brackets-four-steps.png": {
+   "kind": "printed",
+   "note": "Math-Drills, Order of Operations with Fractions (A), page 1 only (no answers), rendered at 150 dpi. Brackets as tall as the fractions in them, powers of bracketed fractions, a bracket inside a bracket. No = sign. Four steps.",
+   "exercises": [
+    {
+     "latex": "( \\frac{1}{8} \\times \\frac{2}{3} ) \\div \\frac{1}{3} + ( \\frac{4}{5} )^{2}",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "( \\frac{2}{3} )^{2} \\div ( \\frac{1}{4} + \\frac{1}{9} ) \\times \\frac{1}{5}",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "( \\frac{1}{4} + \\frac{1}{2} )^{3} \\div ( \\frac{5}{6} \\times \\frac{3}{8} )",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "( \\frac{4}{9} )^{2} \\div ( \\frac{1}{3} + \\frac{2}{9} - \\frac{1}{2} )",
+     "layout": "horizontal"
+    }
+   ]
+  },
+  "print-fraction-brackets-three-steps.png": {
+   "kind": "printed",
+   "note": "Math-Drills, Order of Operations with Fractions (A), page 1 only (no answers), rendered at 150 dpi. Brackets as tall as the fractions in them, powers of bracketed fractions, a bracket inside a bracket. No = sign. Three steps.",
+   "exercises": [
+    {
+     "latex": "\\frac{5}{6} + \\frac{3}{4} \\div ( \\frac{3}{5} )^{2}",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "( \\frac{5}{6} )^{2} \\div ( \\frac{5}{8} - \\frac{4}{9} )",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{1}{9} \\times \\frac{5}{8} + ( \\frac{1}{2} )^{3}",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{7}{8} \\div ( \\frac{2}{3} - ( \\frac{1}{3} )^{2} )",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "( \\frac{3}{5} + \\frac{2}{5} ) \\times ( \\frac{1}{9} )^{2}",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "( \\frac{5}{6} - ( \\frac{1}{3} )^{2} ) \\times \\frac{1}{2}",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "\\frac{3}{4} - \\frac{1}{6} \\div ( \\frac{4}{5} )^{2}",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "( \\frac{1}{9} )^{2} \\div \\frac{4}{9} + \\frac{1}{6}",
+     "layout": "horizontal"
+    },
+    {
+     "latex": "( \\frac{3}{4} )^{2} \\times \\frac{3}{5} + \\frac{1}{2}",
+     "layout": "horizontal"
+    }
+   ]
+  },
   "print-fraction-chains.png": {
    "kind": "printed",
    "note": "Pashut Heshbon grade 6, page 155 (Ministry of Education): mixed numbers multiplied, two worked chains of six =, one with crossed-out 5s and small red 1s (left out), and chains with pink boxes in a fraction. In 2, the split of each mixed number drawn under it with arrows is left out.",

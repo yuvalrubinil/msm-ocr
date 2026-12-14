@@ -334,6 +334,53 @@ std::vector<Piece> colonDots(const Clean& clean, std::vector<Piece>& pieces, dou
     return out;
 }
 
+// A "÷" whose dots are too small or pale to be ink, as in small print: a short bar with a dark spot right above and
+// right below its middle, and nothing else there. Makes the two dots; the dot, bar, dot rule then makes the "÷".
+std::vector<Piece> divideDots(const Clean& clean, const std::vector<Piece>& pieces, double digit) {
+    std::vector<Piece> out;
+    auto darkest = [&](const cv::Rect& r, cv::Point& at) {
+        cv::Rect box = r & cv::Rect(0, 0, clean.dark.cols, clean.dark.rows);
+        if (box.area() <= 0) return 0.0;
+        double best = 0;
+        cv::minMaxLoc(clean.dark(box), nullptr, &best, nullptr, &at);
+        at += box.tl();
+        return best;
+    };
+    for (const Piece& bar : pieces) {
+        if (bar.gone || bar.line || bar.kind != Kind::Bar || bar.length < digit * .4 || bar.length > digit * 1.2 || std::abs(bar.angle) > 10) continue;
+        double cx = midX(bar.box), cy = midY(bar.box), half = bar.box.width * .2 + 1;
+        cv::Rect up(int(cx - half), int(cy - digit * .6), int(half * 2), int(digit * .45));
+        cv::Rect down(int(cx - half), int(cy + digit * .15), int(half * 2), int(digit * .45));
+        bool clear = std::none_of(pieces.begin(), pieces.end(), [&](const Piece& g) {
+            return &g != &bar && !g.gone && (g.kind != Kind::Dot) && ((g.box & up).area() > 0 || (g.box & down).area() > 0);
+        });
+        bool dotted = std::any_of(pieces.begin(), pieces.end(), [&](const Piece& g) {
+            return !g.gone && g.kind == Kind::Dot && ((g.box & up).area() > 0 || (g.box & down).area() > 0);
+        });
+        if (!clear || dotted) continue;
+        // A dot is a small spot on its own, not part of a box's edge or anything else that's long.
+        auto spot = [&](cv::Point at) {
+            int r = int(digit * .6);
+            cv::Rect roi = cv::Rect(at.x - r, at.y - r, 2 * r + 1, 2 * r + 1) & cv::Rect(0, 0, clean.dark.cols, clean.dark.rows);
+            cv::Mat seen = clean.dark(roi) > clean.level * .3, labels, stats, centers;
+            cv::connectedComponentsWithStats(seen, labels, stats, centers, 8, CV_32S);
+            int mine = labels.at<int>(at - roi.tl());
+            if (mine == 0) return false;
+            const int* st = stats.ptr<int>(mine);
+            return st[cv::CC_STAT_WIDTH] < digit * .3 && st[cv::CC_STAT_HEIGHT] < digit * .3;
+        };
+        cv::Point a, b;
+        if (darkest(up, a) < clean.level * .3 || darkest(down, b) < clean.level * .3 || !spot(a) || !spot(b)) continue;
+        for (cv::Point at : {a, b}) {
+            Piece d = bar;
+            d.kind = Kind::Dot, d.line = true, d.labels.clear(), d.gone = false;
+            d.box = cv::Rect(at.x - 1, at.y - 1, 3, 3), d.area = 4, d.length = 3, d.width = 3;
+            out.push_back(d);
+        }
+    }
+    return out;
+}
+
 // Pale writing, such as pencil or a gray print, under a long line: the partial products of a long multiplication, or an
 // answer. Too pale to be ink next to black print, but shaped like a digit. Its pixels join the ink.
 void paleDigits(Clean& clean, const std::vector<Piece>& pieces, const cv::Mat& lines, double digit) {
@@ -457,6 +504,7 @@ Page::Page(const cv::Mat& rgb) : clean(cleanUp(rgb)) {
     }
     for (Piece& p : faintMinuses(clean, ps, H)) ps.push_back(p);
     for (Piece& p : colonDots(clean, ps, H)) ps.push_back(p);
+    for (Piece& p : divideDots(clean, ps, H)) ps.push_back(p);
 
     auto each = [&](Kind ka, Kind kb, auto fn) {
         for (size_t i = 0; i < ps.size(); i++)

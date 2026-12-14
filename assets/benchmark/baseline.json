@@ -257,6 +257,23 @@
   "right",
   "partly"
  ],
+ "print-fraction-brackets-four-steps.png": [
+  "tap",
+  "tap",
+  "tap",
+  "tap"
+ ],
+ "print-fraction-brackets-three-steps.png": [
+  "tap",
+  "tap",
+  "right",
+  "tap",
+  "right",
+  "right",
+  "tap",
+  "tap",
+  "right"
+ ],
  "print-fraction-chains.png": [
   "missed",
   "partly",

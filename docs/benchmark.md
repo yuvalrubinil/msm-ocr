@@ -27,12 +27,12 @@ To see the same thing symbol by symbol, between two models: `training/shortfall.
 
 | | |
 |---|---|
-| `photos/` | 35 photos: printed worksheets (also fractions added and subtracted, mixed numbers, comparisons, estimation, decimals, long division, chains with several `=`, negative numbers, powers, division with remainder and long multiplication with its steps), a child's handwritten pages, one photographed from several sides, a worksheet on a screen, and one drawn for testing |
+| `photos/` | 37 photos: printed worksheets (also fractions added and subtracted, mixed numbers, comparisons, estimation, decimals, long division, chains with several `=`, negative numbers, powers, division with remainder, long multiplication with its steps and big brackets around fractions), a child's handwritten pages, one photographed from several sides, a worksheet on a screen, and one drawn for testing |
 | `answers.json` | every exercise on every photo, as msm-ocr should write it in LaTeX, and its layout. Exercises cut off at the edge of a photo are left out |
 | `baseline.json` | how each exercise did when the benchmark was last saved, for CI |
 | `releases.json` | the results of every release, on the photos of its day: the tables below |
 
-Some exercises are there because msm-ocr can't read them yet: square brackets and fractions inside fractions. They show what's left to do. See the [roadmap](roadmap.md).
+Some exercises are there because msm-ocr can't read them yet, such as square brackets. They show what's left to do. See the [roadmap](roadmap.md).
 
 ## How it scores
 
@@ -167,3 +167,34 @@ Extra exercises, that aren't on the photos: 3.
 | square brackets | 1 | 0% | 0% | 88% 🟢 +29 |
 
 Extra exercises, that aren't on the photos: 4 🔴 +1.
+
+### 0.4.0
+
+2026-12-14, commit `573478f+`, model `38d17c72`. Changes are since 0.3.0, run on the same photos, in percentage points.
+
+| type | exercises | right | with a tap |
+|---|---:|---:|---:|
+| all | 396 | 88% 🟢 +17 | 91% 🟢 +20 |
+| printed | 370 | 89% 🟢 +18 | 93% 🟢 +21 |
+| horizontal | 299 | 85% 🟢 +19 | 90% 🟢 +22 |
+| fraction | 166 | 86% 🟢 +2 | 92% 🟢 +8 |
+| blank | 126 | 93% 🟢 +26 | 93% 🟢 +26 |
+| no = | 95 | 77% 🟢 +5 | 91% 🟢 +17 |
+| brackets | 76 | 70% 🟢 +30 | 83% 🟢 +43 |
+| vertical | 68 | 94% 🟢 +18 | 94% 🟢 +18 |
+| several operations | 67 | 60% 🟢 +12 | 79% 🟢 +28 |
+| comparison | 58 | 98% | 98% |
+| mixed number | 48 | 83% | 83% |
+| power | 38 | 53% 🟢 +53 | 79% 🟢 +79 |
+| long division | 29 | 100% | 100% |
+| handwritten | 26 | 69% | 69% |
+| negative number | 23 | 87% 🟢 +87 | 91% 🟢 +91 |
+| remainder | 16 | 94% 🟢 +94 | 94% 🟢 +94 |
+| brackets around fractions | 15 | 27% 🟢 +27 | 93% 🟢 +93 |
+| several = | 14 | 64% | 64% |
+| long multiplication | 12 | 100% 🟢 +100 | 100% 🟢 +100 |
+| estimation | 7 | 100% | 100% |
+| calculation in a fraction | 6 | 67% | 67% |
+| square brackets | 1 | 0% | 0% |
+
+Extra exercises, that aren't on the photos: 6 🟢 -1.
