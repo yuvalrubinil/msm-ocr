@@ -7,6 +7,20 @@ python3 src/vision_pipeline/tools/benchmark.py            # after building (see 
 python3 src/vision_pipeline/tools/benchmark.py --all      # also list the exercises read right
 ```
 
+## As pictures
+
+To see the exercises on the photos, with what was read:
+
+```sh
+python3 src/vision_pipeline/tools/benchmark_pictures.py                        # every photo with an exercise not read right
+python3 src/vision_pipeline/tools/benchmark_pictures.py --worse                # only what's worse than the release before
+python3 src/vision_pipeline/tools/benchmark_pictures.py hand-7.jpeg            # only this photo
+```
+
+It writes `build/benchmark-pictures/<photo>.png`: the photo with a numbered box around each exercise read, and beside it what's written and what was read. Green is right, orange partly, red an extra, and gray a guess shown only on a tap. A missed exercise has no box. `--all` draws every photo.
+
+To see the same thing symbol by symbol, between two models: `training/shortfall.py` (see [training.md](training.md)).
+
 ## What's in it
 
 `assets/benchmark/`:
@@ -16,7 +30,7 @@ python3 src/vision_pipeline/tools/benchmark.py --all      # also list the exerci
 | `photos/` | 30 photos: printed worksheets (also fractions added and subtracted, mixed numbers, comparisons, estimation, decimals, long division and chains with several `=`), a child's handwritten pages, one photographed from several sides, a worksheet on a screen, and one drawn for testing |
 | `answers.json` | every exercise on every photo, as msm-ocr should write it in LaTeX, and its layout. Exercises cut off at the edge of a photo are left out |
 | `baseline.json` | how each exercise did when the benchmark was last saved, for CI |
-| `releases.json` | the results of every release |
+| `releases.json` | the results of every release, on the photos of its day: the tables below |
 
 Some exercises are there because msm-ocr can't read them yet: powers, square brackets, negative numbers and fractions inside fractions. They show what's left to do. See the [roadmap](roadmap.md).
 
@@ -31,11 +45,13 @@ Each exercise read is paired with the closest answer. Every exercise gets one of
 | ~ partly | read, but not exactly. Its score is how close: the share of its symbols that are right |
 | ✗ missed | not read at all |
 
-Then, by type of exercise: how many are right, right with a tap, and the average score. An exercise counts toward each of its types: horizontal or vertical, printed or handwritten, fraction, brackets, blank, power… And the number of extra exercises: things read as an exercise that aren't one.
+Then, by type of exercise: how many are right, and right with a tap. An exercise counts toward each of its types: horizontal or vertical, printed or handwritten, fraction, brackets, blank, power… And the number of extra exercises: things read as an exercise that aren't one.
 
 ## In CI
 
 On every push and pull request that changes the pipeline, `.github/workflows/benchmark.yml` builds it, runs the tests and runs `benchmark.py --check`. It fails if an exercise that was read right isn't any more. Exercises that got better are listed, and don't fail it.
+
+Its summary has the table compared with the release before, and two lists: what's worse than it, and what's better. Each says which photo to scan to try it yourself, what's written, how each version did, and what's read now. What's worse is drawn in the run's `benchmark-pictures` artifact. Being worse than the release before warns, and fails only a release.
 
 **After an improvement**, or a change you accept, save the result as the new baseline, and commit `baseline.json`:
 
@@ -47,9 +63,9 @@ python3 src/vision_pipeline/tools/benchmark.py --save
 
 ## Every release
 
-Every run compares with the last release: after each number is how much it changed since then, in percentage points, and which exercises got better or worse.
+Every run compares with the release before: the newest release whose code isn't this code. The benchmark keeps growing, so that release is built from git (once, in `build/releases/<version>/`) and run again on today's photos: both versions face the same benchmark. After each number is how much it changed, in percentage points, and then which exercises got better or worse. `--than <version>` compares with another release.
 
-A release stops if anything is worse than the last release: an exercise, an exercise's score, or more extra exercises on the same photos (`--check-release`). To release anyway, see [releasing](releasing.md).
+A release stops if anything is worse than the release before: an exercise, an exercise's score, or more extra exercises on the same photos (`--check-release`). To release anyway, see [releasing](releasing.md).
 
 At a release, `npm run release <version>` runs `benchmark.py --release <version>`. That keeps the results in `assets/benchmark/releases.json`, adds the table below, and the table goes into the release notes too. `--markdown` prints the table on its own.
 

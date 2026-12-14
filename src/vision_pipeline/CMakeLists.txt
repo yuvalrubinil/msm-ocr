@@ -100,10 +100,6 @@ target_link_libraries(find_symbols mathocr opencv_highgui)
 add_executable(read_math tools/read_math.cpp)
 target_link_libraries(read_math mathocr opencv_highgui)
 
-add_executable(group_tokens tools/group_tokens.cpp)
-target_include_directories(group_tokens PRIVATE .)
-target_link_libraries(group_tokens mathocr)
-
 enable_testing()
 add_executable(test_symbols tests/test_symbols.cpp)
 target_link_libraries(test_symbols mathocr)

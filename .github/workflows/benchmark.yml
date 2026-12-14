@@ -1,6 +1,7 @@
-# The pipeline: build it on Linux, run its tests and the benchmark on real photos, and show the table
-# compared with the last release. It fails if an exercise that was read right isn't any more (see docs/benchmark.md).
-# In a release it also fails if anything is worse than the last release, unless the release was run by hand with allow-worse.
+# The pipeline: build it on Linux, run its tests and the benchmark on real photos. The release before this code is
+# built too and run on the same photos, and the summary shows what's better and worse than it, with pictures of what's
+# worse (benchmark-pictures). It fails if an exercise that was read right isn't any more (the baseline, see
+# docs/benchmark.md). In a release, being worse than the release before fails it too, unless run by hand with allow-worse.
 name: Benchmark
 on:
   push:
@@ -30,6 +31,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with: { fetch-depth: 0 } # the release to compare with is built from its commit
       - uses: astral-sh/setup-uv@v6
       # opencv-mobile and ncnn, downloaded by CMake
       - uses: actions/cache@v4
@@ -38,6 +40,12 @@ jobs:
             build/_deps/*-src
             build/_deps/*-subbuild
           key: deps-${{ runner.os }}-${{ hashFiles('src/vision_pipeline/CMakeLists.txt') }}
+      # The releases compared with, built once (benchmark.py rebuilds one whose commit changed)
+      - uses: actions/cache@v4
+        with:
+          path: build/releases
+          key: releases-${{ runner.os }}-${{ hashFiles('assets/benchmark/releases.json') }}
+          restore-keys: releases-${{ runner.os }}-
       - name: Build the pipeline
         run: uvx cmake -S src/vision_pipeline -B build -DCMAKE_BUILD_TYPE=Release && uvx cmake --build build -j 4
       - name: Test the pipeline
@@ -45,23 +53,34 @@ jobs:
       - name: Test the SDK's shared C++
         run: uvx cmake -S src/sdk/shared -B build/shared && uvx cmake --build build/shared -j 4 && build/shared/test_shared
       - name: Benchmark
+        id: benchmark
         run: |
           set -o pipefail
-          python3 src/vision_pipeline/tools/benchmark.py --check | tee benchmark.txt
-      - name: Not worse than the last release
-        if: inputs.release
+          python3 src/vision_pipeline/tools/benchmark.py --check --summary summary.md | tee benchmark.txt
+      # On every run; it stops only a release.
+      - name: Not worse than the release before
+        if: always() && hashFiles('summary.md') != ''
         run: |
-          python3 src/vision_pipeline/tools/benchmark.py --check-release > release.txt && { tail -1 release.txt; exit 0; }
-          sed -n '/^Not releasing/,$p' release.txt
-          if [ "${{ inputs.allow-worse }}" = true ]; then
+          grep -q '^### Worse than' summary.md || { echo "nothing is worse than the release before"; exit 0; }
+          sed -n '/^Worse than/,/^$/p' benchmark.txt
+          if [ "${{ inputs.release }}" != true ]; then
+            echo "::warning::Worse than the release before: see the summary, and the benchmark-pictures artifact"
+          elif [ "${{ inputs.allow-worse }}" = true ]; then
             echo "::warning::Worse than the last release, released anyway (allow-worse)"
           else
             echo "::error::Worse than the last release. To release anyway: Actions, Release, Run workflow, branch main, tick allow-worse"; exit 1
           fi
-      - if: always()
-        name: Benchmark summary, compared with the last release
+      - name: Pictures of what's worse
+        if: always() && hashFiles('summary.md') != ''
         run: |
-          { echo '## Benchmark'; echo; python3 src/vision_pipeline/tools/benchmark.py --markdown
-            if grep -q '^Worse than\|^WORSE than' benchmark.txt; then echo; echo '### Worse'; echo '```'; sed -n '/^Worse than\|^WORSE than/,/^$/p' benchmark.txt; echo '```'; fi
-            if [ -f release.txt ] && grep -q '^Not releasing' release.txt; then echo; echo '### Why the release stopped'; echo '```'; sed -n '/^Not releasing/,$p' release.txt; echo '```'; fi
-          } >> "$GITHUB_STEP_SUMMARY"
+          if grep -q '^### Worse than' summary.md; then
+            uv run --no-project --with pillow python3 src/vision_pipeline/tools/benchmark_pictures.py --worse
+          fi
+      - if: always() && hashFiles('build/benchmark-pictures/*.png') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-pictures
+          path: build/benchmark-pictures/
+      - if: always() && hashFiles('summary.md') != ''
+        name: Benchmark summary
+        run: cat summary.md >> "$GITHUB_STEP_SUMMARY"
