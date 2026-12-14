@@ -29,6 +29,13 @@ same("line", vertical.rows, [[.sign("2"), .sign("3")], [.sign("+"), .sign("4"), 
 same("spoken", vertical.spoken, "23 + 45 = 68")
 same("bad LaTeX", Sum(latex: "\\frac{").rows.count, 1)
 
+let division = Sum(latex: "\\begin{array}{r} 21 \\\\ 4 \\enclose{longdiv}{84} \\end{array}")
+same("long division", division.division, "longdiv")
+same("its rows", division.rows, [[.sign("2"), .sign("1")], [.sign("4")], [.sign("8"), .sign("4")]])
+let dividing = Editor(latex: "\\begin{array}{rl} \\enclose{top,right}{84} & 4 \\end{array}")
+dividing.press("2")
+same("long division, typed", dividing.state.latex, "\\begin{array}{rl} 2 & \\\\ \\enclose{top,right}{84} & 4 \\end{array}")
+
 // What part of the picture is on the screen
 let tall = visible(width: 1080, height: 1920, viewWidth: 390, viewHeight: 844)
 same("tall screen", [tall.x, tall.y, tall.width, tall.height], [96, 0, 887, 1920])

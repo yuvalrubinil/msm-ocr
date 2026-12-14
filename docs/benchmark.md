@@ -13,7 +13,7 @@ python3 src/vision_pipeline/tools/benchmark.py --all      # also list the exerci
 
 | | |
 |---|---|
-| `photos/` | 23 photos: printed worksheets (also fractions added and subtracted, mixed numbers, comparisons and estimation), a child's handwritten pages, one photographed from several sides, a worksheet on a screen, and one drawn for testing |
+| `photos/` | 28 photos: printed worksheets (also fractions added and subtracted, mixed numbers, comparisons, estimation, decimals and long division), a child's handwritten pages, one photographed from several sides, a worksheet on a screen, and one drawn for testing |
 | `answers.json` | every exercise on every photo, as msm-ocr should write it in LaTeX, and its layout. Exercises cut off at the edge of a photo are left out |
 | `baseline.json` | how each exercise did when the benchmark was last saved, for CI |
 | `releases.json` | the results of every release |

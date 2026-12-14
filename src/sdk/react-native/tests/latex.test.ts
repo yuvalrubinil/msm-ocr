@@ -34,6 +34,19 @@ test('reads mixed numbers, comparisons and ≈', () => {
   assert.equal(spoken(parseLatex('2 \\times \\frac{3}{4}')), '2 × 3/4');
 });
 
+test('reads long division', () => {
+  const round = parseLatex('\\begin{array}{r} 21 \\\\ 4 \\enclose{longdiv}{84} \\end{array}');
+  assert.equal(round.division, 'longdiv');
+  assert.deepEqual(round.rows, [[{ type: 'text', text: '21' }], [{ type: 'text', text: '4' }], [{ type: 'text', text: '84' }]]);
+  assert.equal(spoken(round), '84 ÷ 4 = 21');
+  assert.equal(parseLatex('\\begin{array}{r} 4 \\enclose{left,top}{8.4} \\end{array}').division, 'left');
+  const right = parseLatex('\\begin{array}{rl} \\enclose{top,right}{84} & 4 \\end{array}');
+  assert.equal(right.division, 'right');
+  assert.deepEqual(right.rows, [[], [{ type: 'text', text: '4' }], [{ type: 'text', text: '84' }]]);
+  assert.equal(spoken(right), '84 ÷ 4 = _');
+  assert.ok(measure(right).height > measure(parseLatex('84 \\div 4 =')).height);
+});
+
 test('knows its size', () => {
   const [short, long] = ['1 + 2', '1 + 2 + 3 + 4'].map(s => measure(parseLatex(s)));
   assert.ok(long.width > short.width && long.height === short.height);

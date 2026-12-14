@@ -107,7 +107,9 @@ static void editing() {
                               std::string("\\frac{2}{8} = \\frac{\\square}{4}"), std::string("\\square = \\frac{2}{8} + \\frac{14}{8}"), vertical,
                               std::string("\\begin{array}{r} 23 \\\\ + 45 \\\\ \\hline 68 \\end{array}"), std::string("\\begin{array}{r} 11 \\\\ + 23 \\\\ + 45 \\\\ \\hline \\end{array}"),
                               std::string("2\\frac{3}{4} + 1\\frac{1}{4} = \\square"), std::string("\\frac{3}{4} \\bigcirc \\frac{2}{3}"),
-                              std::string("0.45 < 0.5"), std::string("4 \\times 6 > 20"), std::string("608 + 391 \\approx 1000")})
+                              std::string("0.45 < 0.5"), std::string("4 \\times 6 > 20"), std::string("608 + 391 \\approx 1000"),
+                              std::string("\\begin{array}{r} 21 \\\\ 4 \\enclose{longdiv}{84} \\end{array}"), std::string("\\begin{array}{r} 4 \\enclose{left,top}{8.4} \\end{array}"),
+                              std::string("\\begin{array}{rl} 21 & \\\\ \\enclose{top,right}{84} & 4 \\end{array}"), std::string("\\begin{array}{rl} \\enclose{top,right}{84} & 4 \\end{array}")})
         same("editing nothing changes nothing", type(latex, {}), latex);
 
     const std::string sum = "12 + 3 = 15";
@@ -140,6 +142,17 @@ static void editing() {
     same("vertical has no fractions", type(vertical, {"fraction", "="}), vertical);
     same("vertical has no comparisons", type(vertical, {"<", ">", "≈"}), vertical);
 
+    const std::string round = "\\begin{array}{r} 4 \\enclose{longdiv}{84} \\end{array}", right = "\\begin{array}{rl} \\enclose{top,right}{84} & 4 \\end{array}";
+    same("long division: the answer", type(round, {"2", "1"}), "\\begin{array}{r} 21 \\\\ 4 \\enclose{longdiv}{84} \\end{array}");
+    same("long division on the right: the answer", type(right, {"2", "1"}), "\\begin{array}{rl} 21 & \\\\ \\enclose{top,right}{84} & 4 \\end{array}");
+    same("long division: the divisor", type(round, {"7"}, 1, 0), "\\begin{array}{r} 7 \\enclose{longdiv}{84} \\end{array}");
+    same("long division: the dividend", type(right, {"9"}, 2, 1), "\\begin{array}{rl} \\enclose{top,right}{89} & 4 \\end{array}");
+    same("long division: a decimal", type(round, {"2", ".", "1"}), "\\begin{array}{r} 2.1 \\\\ 4 \\enclose{longdiv}{84} \\end{array}");
+    same("long division: only numbers", type(round, {"+", "×", "=", "fraction", "blank", "(", "<"}), round);
+    same("long division: across", type(round, {"right", "3"}), "\\begin{array}{r} 34 \\enclose{longdiv}{84} \\end{array}");
+    same("long division: remove all", type(round, {"right", "right", "delete", "right", "right", "right", "delete", "delete"}), "");
+    same("long division: no divisor", type(right, {"right", "right", "right", "right", "right", "delete"}), "\\begin{array}{rl} \\enclose{top,right}{84} & \\end{array}");
+
     const std::string circle = "\\frac{3}{4} \\bigcirc \\frac{2}{3}";
     same("fill the circle", type(circle, {"<"}, 0, 1), "\\frac{3}{4} < \\frac{2}{3}");
     same("fill the circle with the other sign", type(circle, {">"}, 0, 1), "\\frac{3}{4} > \\frac{2}{3}");
@@ -155,7 +168,7 @@ static void editing() {
     e.press("9");
     same("a caret that's nowhere", e.latex(), "12 + 3 = 159");
 
-    for (const char* bad : {"", "\\frac", "\\frac{1", "}{", "\\hline", "\\begin{array}{r}", "\\begin{", "\\", "\\\\ \\hline \\\\"}) {
+    for (const char* bad : {"", "\\frac", "\\frac{1", "}{", "\\hline", "\\begin{array}{r}", "\\begin{", "\\", "\\\\ \\hline \\\\", "\\enclose", "\\enclose{", "\\enclose{longdiv}{8", "4 \\enclose{x}{} \\\\ \\\\ &"}) {
         Editor broken(bad);  // must not crash
         for (auto& k : {"1", "left", "left", "fraction", "delete", "delete", "right"}) broken.press(k);
         drawing(bad);
@@ -168,11 +181,14 @@ static void editing() {
     same("spoken: a mixed number", spoken("2\\frac{3}{4} + 1"), "2 and 3/4 + 1");
     same("spoken: the circle", spoken("\\frac{3}{4} \\bigcirc \\frac{2}{3}"), "3/4 _ 2/3");
     same("spoken: ≈", spoken("48 \\approx 50"), "48 ≈ 50");
+    same("spoken: long division", spoken("\\begin{array}{r} 4 \\enclose{longdiv}{84} \\end{array}"), "84 ÷ 4 = _");
+    same("drawing: long division", drawing("\\begin{array}{rl} 21 & \\\\ \\enclose{top,right}{84} & 4 \\end{array}"),
+         "{\"vertical\": false, \"division\": \"right\", \"width\": 2.86, \"height\": 2.90, \"spoken\": \"84 ÷ 4 = 21\", \"rows\": [[\"2\", \"1\"], [\"4\"], [\"8\", \"4\"]]}");
     same("drawing: the circle is a sign", drawing("1 \\bigcirc 2").find("[\"1\", \"○\", \"2\"]") != std::string::npos ? "yes" : drawing("1 \\bigcirc 2"), "yes");
     same("drawing", drawing("\\frac{12}{36} = \\frac{\\square}{3}"),
-         "{\"vertical\": false, \"width\": 4.86, \"height\": 2.90, \"spoken\": \"12/36 = _/3\", \"rows\": [[{\"top\": [\"1\", \"2\"], \"bottom\": [\"3\", \"6\"]}, \"=\", {\"top\": [], \"bottom\": [\"3\"]}]]}");
+         "{\"vertical\": false, \"division\": \"\", \"width\": 4.86, \"height\": 2.90, \"spoken\": \"12/36 = _/3\", \"rows\": [[{\"top\": [\"1\", \"2\"], \"bottom\": [\"3\", \"6\"]}, \"=\", {\"top\": [], \"bottom\": [\"3\"]}]]}");
     same("state", Editor(vertical).state(),
-         "{\"vertical\": true, \"width\": 2.64, \"height\": 4.10, \"spoken\": \"23 + 45 =\", \"rows\": [[\"2\", \"3\"], [\"+\", \"4\", \"5\"], null, []], "
+         "{\"vertical\": true, \"division\": \"\", \"width\": 2.64, \"height\": 4.10, \"spoken\": \"23 + 45 =\", \"rows\": [[\"2\", \"3\"], [\"+\", \"4\", \"5\"], null, []], "
          "\"latex\": \"\\\\begin{array}{r} 23 \\\\\\\\ + 45 \\\\\\\\ \\\\hline \\\\end{array}\", \"off\": [\"=\", \"≈\", \"<\", \">\", \"fraction\"], \"row\": 3, \"fraction\": -1, \"bottom\": false, \"index\": 0, \"selected\": false}");
 }
 

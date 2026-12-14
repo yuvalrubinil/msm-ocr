@@ -15,7 +15,7 @@ Sorted by importance: how often the form appears on worksheets, and in how many 
 | 5 | ✅ | Several operations, order of operations | `4 + 3 × 5 = 19`, `20 − 2 × 3 = 14` | 3–6 | Reads it | |
 | 6 | ✅ | Brackets | `2 × (4 + 9) =`, `(8 − 2) × 5 =` | 4–6 | Reads it, nested too, and around a number in a vertical exercise; `(` `)` keys in the editor | |
 | 7 | ✅ | Vertical `×`, one-digit multiplier | `214` over `× 3` | 3–4 | Reads it | |
-| 8 | ✅ | Long division, answer only | `84` under the bar, `4`, `21` on top | 4–5 | Reads it, divisor up to 3 digits; the working underneath is ignored | |
+| 8 | ✅ | Long division, answer only | `84` under the bar, `4`, `21` on top | 4–5 | Reads it, divisor up to 3 digits, on the right (`84 \| 4`) or the left (`4 \| 84`, `4 ) 84`), and the check screen draws it the same way; the working underneath is ignored | |
 | 9 | ✅ | Decimals | `0.26 × 2 = 0.52`, vertical too | 5–6 | Reads it | |
 | 10 | ✅ | Fractions `+ − × ÷` | `2/3 × 3/4 = ?`, `5/6 − 1/3 =` | 4–6 | Reads it, with any denominators | |
 | 11 | ✅ | Equal fractions, blank part | `2/8 = ?/4`, `15/45 = 3/9` | 4–5 | Reads it | |

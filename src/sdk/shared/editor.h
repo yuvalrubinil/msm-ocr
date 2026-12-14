@@ -20,6 +20,9 @@ struct Row {
 
 struct Sum {
     bool vertical = false;
+    // Of a long division, how its bar is drawn: "longdiv" 4)84, "left" 4|84 or "right" 84|4. Its rows are always
+    // three: the answer, the divisor and the dividend.
+    std::string division;
     std::vector<Row> rows;
 };
 
@@ -28,6 +31,7 @@ std::string toLatex(const Sum& sum);
 
 // For the screen, as JSON:
 //   vertical, rows      null is the line; a symbol is "5", "" (a blank) or {"top": [...], "bottom": [...]}
+//   division            "" or how a long division's bar is drawn, as in Sum
 //   width, height       at font size 1
 //   spoken              for screen readers
 std::string drawing(const std::string& latex);

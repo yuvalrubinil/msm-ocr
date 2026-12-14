@@ -222,6 +222,27 @@ int main() {
     check("long division with working", {"84/4=21"}, division("21").put("-", 170, 260).put("8", 205, 260).line(170, 310, 70).put("04", 205, 320)
                                                          .put("-", 205, 375).put("4", 239, 375).line(200, 425, 70).put("0", 239, 435));
     check("long division above another exercise", {"84/4=_", "6+7=13"}, division("").put("6+7=13", 190, 300));
+    auto onTheLeft = [](const std::string& answer, char ch, double w) {  // 4 | 84, or 4 ) 84
+        Page p = Page().line(200, 190, 90).put("84", 220, 205).put("4", 166, 205);
+        Token bar{};
+        bar.ch = ch, bar.x = 200 - w / 2, bar.y = 190, bar.w = w, bar.h = 62, bar.confidence = 1, bar.digit = ch, bar.digitConfidence = 1;
+        p.tokens.push_back(bar);
+        return p.put(answer, 220, 140);
+    };
+    check("long division, the divisor on the left", {"84/4=21"}, onTheLeft("21", '1', 5));
+    check("long division, the divisor on the left, unsolved", {"84/4=_"}, onTheLeft("", '1', 5));
+    check("long division with a round bar", {"84/4=21"}, onTheLeft("21", ')', 14));
+    check("long division with a round bar, read as a 1", {"84/4=21"}, onTheLeft("21", '1', 14));
+    check("long division on the left, tilted", {"84/4=21"}, onTheLeft("21", '1', 5).tilt(7));
+    check("long division on the left, with working", {"84/4=21"}, onTheLeft("21", '1', 5).put("-", 190, 260).put("8", 220, 260).line(190, 310, 70)
+                                                                      .put("04", 220, 320).put("-", 220, 375).put("4", 254, 375).line(215, 425, 70).put("0", 254, 435));
+    auto twelfths = [](Page p) {  // 5/12, its 1 narrow and starting right at the bar, as a long division's bar does
+        p.put("5", 222, 70).line(200, 118, 70).put("12", 206, 130);
+        p.tokens[p.tokens.size() - 2].w = 6;
+        return p;
+    };
+    check("a fraction is not a long division", {"3+5/12="}, twelfths(Page().put("3+", 100, 100)).put("=", 300, 100));
+    check("a whole number written low is not a divisor", {"5/12=", "1+2"}, twelfths(Page().put("1+", 60, 100).put("2", 172, 118)).put("=", 300, 100));
     check("a vertical answer that ends in 1", {"23+48=71"}, Page().put("23", 200, 100).put("+", 150, 160).put("48", 200, 160).line(140, 210, 130)
                                                                   .put("71", 200, 222).put("3", 300, 222));
     auto latex = [](const char* want, const Page& page) {
@@ -231,9 +252,12 @@ int main() {
         printf("FAILED: latex: want %s, got %s\n", want, got.empty() ? "nothing" : got[0].latex.c_str());
     };
     latex("12 - 3 = \\square", Page().put("12-3=?", 100, 100));
-    latex("84 \\div 4 = 21", division("21"));
+    latex("\\begin{array}{rl} 21 & \\\\ \\enclose{top,right}{84} & 4 \\end{array}", division("21"));
     latex("3.5 + 2.1 =", tight(Page(), "3.5+2.1=", 100, 100));
-    latex("84 \\div 4 = \\square", division(""));
+    latex("\\begin{array}{rl} \\enclose{top,right}{84} & 4 \\end{array}", division(""));
+    latex("\\begin{array}{r} 21 \\\\ 4 \\enclose{left,top}{84} \\end{array}", onTheLeft("21", '1', 5));
+    latex("\\begin{array}{r} 4 \\enclose{longdiv}{84} \\end{array}", onTheLeft("", ')', 14));
+    latex("\\begin{array}{rl} 2.1 & \\\\ \\enclose{top,right}{8.4} & 4 \\end{array}", decimal);
     latex("23 \\times 4 = 92", Page().put("23x4=92", 100, 100));
     latex("\\frac{2}{8} = \\frac{\\square}{4}", frac(frac(Page(), "2", "8", 200).put("=", 260, 100), "", "4", 310));
     latex("2\\frac{3}{4} + 1\\frac{1}{4} =", mixed(mixed(Page(), "2", "3", "4", 100).put("+", 180, 108), "1", "1", "4", 230).put("=", 310, 108));

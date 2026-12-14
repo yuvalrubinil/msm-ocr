@@ -37,12 +37,18 @@ struct SumView: View {
     var body: some View {
         GeometryReader { space in
             let em: CGFloat = max(1, min(size, space.size.width / CGFloat(sum.width), space.size.height / CGFloat(sum.height)))
-            VStack(alignment: sum.vertical ? .trailing : .center, spacing: 0) {
-                ForEach(Array(sum.rows.enumerated()), id: \.offset) { i, row in
-                    if let row {
-                        FieldView(symbols: row, at: Caret(row: i), vertical: sum.vertical, em: em, color: color, editing: editing)
-                    } else {
-                        color.frame(height: em * 0.06).padding(.vertical, em * 0.07)
+            Group {
+                if !sum.division.isEmpty {
+                    LongDivisionView(sum: sum, em: em, color: color, editing: editing)
+                } else {
+                    VStack(alignment: sum.vertical ? .trailing : .center, spacing: 0) {
+                        ForEach(Array(sum.rows.enumerated()), id: \.offset) { i, row in
+                            if let row {
+                                FieldView(symbols: row, at: Caret(row: i), vertical: sum.vertical, em: em, color: color, editing: editing)
+                            } else {
+                                color.frame(height: em * 0.06).padding(.vertical, em * 0.07)
+                            }
+                        }
                     }
                 }
             }
@@ -50,6 +56,71 @@ struct SumView: View {
             .frame(width: space.size.width, height: space.size.height)
         }
         .environment(\.layoutDirection, .leftToRight) // math is, also in a Hebrew or Arabic app
+    }
+}
+
+/// The answer over the dividend, and the divisor beside it: 4)84, 4|84 or 84|4, as on the page.
+private struct LongDivisionView: View {
+    let sum: Sum
+    let em: CGFloat
+    let color: Color
+    let editing: Editing?
+
+    private func field(_ row: Int) -> some View {
+        FieldView(symbols: row < sum.rows.count ? sum.rows[row] ?? [] : [], at: Caret(row: row), vertical: true, em: em, color: color, editing: editing)
+            .padding(.top, em * 0.12)
+    }
+
+    private var dividend: some View {
+        let bar = sum.division
+        return field(2)
+            .padding(.leading, bar == "longdiv" ? em * 0.4 : bar == "left" ? em * 0.2 : 0)
+            .padding(.trailing, bar == "right" ? em * 0.2 : 0)
+            .overlay(DivisionBar(bar: bar, em: em).stroke(color, lineWidth: em * 0.06))
+    }
+
+    var body: some View {
+        if sum.division == "right" {
+            HStack(alignment: .bottom, spacing: em * 0.15) {
+                VStack(alignment: .trailing, spacing: 0) {
+                    field(0)
+                    dividend
+                }
+                field(1)
+            }
+        } else {
+            VStack(alignment: .trailing, spacing: 0) {
+                field(0)
+                HStack(alignment: .bottom, spacing: em * 0.1) {
+                    field(1)
+                    dividend
+                }
+            }
+        }
+    }
+}
+
+/// The line over the dividend, and the bar beside it: straight on the left or right, or round as in 4)84.
+private struct DivisionBar: Shape {
+    let bar: String
+    let em: CGFloat
+
+    func path(in r: CGRect) -> Path {
+        var p = Path()
+        p.move(to: CGPoint(x: r.minX, y: r.minY))
+        p.addLine(to: CGPoint(x: r.maxX, y: r.minY))
+        switch bar {
+        case "right":
+            p.move(to: CGPoint(x: r.maxX, y: r.minY))
+            p.addLine(to: CGPoint(x: r.maxX, y: r.maxY))
+        case "left":
+            p.move(to: CGPoint(x: r.minX, y: r.minY))
+            p.addLine(to: CGPoint(x: r.minX, y: r.maxY))
+        default:
+            p.move(to: CGPoint(x: r.minX, y: r.minY))
+            p.addQuadCurve(to: CGPoint(x: r.minX, y: r.maxY), control: CGPoint(x: r.minX + em * 0.5, y: r.midY))
+        }
+        return p
     }
 }
 

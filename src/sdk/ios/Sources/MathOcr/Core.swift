@@ -131,12 +131,13 @@ struct Caret: Equatable {
 /// An exercise to draw; see editor.h.
 struct Sum: Decodable, Equatable {
     let vertical: Bool
+    let division: String // of a long division, how its bar is drawn: longdiv, left or right. Its rows are the answer, the divisor and the dividend.
     let width, height: Double // at font size 1
     let spoken: String
     let rows: [[Symbol]?] // nil is the line above the answer
 
-    init(vertical: Bool, width: Double, height: Double, spoken: String, rows: [[Symbol]?]) {
-        (self.vertical, self.width, self.height, self.spoken, self.rows) = (vertical, width, height, spoken, rows)
+    init(vertical: Bool, division: String = "", width: Double, height: Double, spoken: String, rows: [[Symbol]?]) {
+        (self.vertical, self.division, self.width, self.height, self.spoken, self.rows) = (vertical, division, width, height, spoken, rows)
     }
 
     init(latex: String) {

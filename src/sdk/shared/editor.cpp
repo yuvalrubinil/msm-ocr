@@ -126,7 +126,15 @@ std::string json(const std::vector<Item>& items) {
 std::string describe(const Sum& sum) {
     double w = 1, h = 0;
     std::string rows, spoken;
-    for (const Row& r : sum.rows) {
+    if (!sum.division.empty()) {
+        const std::vector<Item>&answer = sum.rows[0].items, &divisor = sum.rows[1].items, &dividend = sum.rows[2].items;
+        w = std::max({w, width(answer), width(divisor) + width(dividend) + .6});
+        h = 2 * kLine + .3;
+        auto say = [](const std::vector<Item>& p) { return p.empty() ? std::string("_") : speak(p); };
+        spoken = say(dividend) + " ÷ " + say(divisor) + " = " + say(answer);
+        rows = json(answer) + ", " + json(divisor) + ", " + json(dividend);
+    }
+    for (const Row& r : sum.division.empty() ? sum.rows : std::vector<Row>{}) {
         bool fraction = std::any_of(r.items.begin(), r.items.end(), [](const Item& i) { return i.type == Item::Fraction; });
         w = std::max(w, width(r.items));
         h += r.line ? .2 : fraction ? 2 * kLine + .3 : kLine;
@@ -136,7 +144,39 @@ std::string describe(const Sum& sum) {
     }
     char size[64];
     snprintf(size, sizeof size, "\"width\": %d.%02d, \"height\": %d.%02d", int(w), int(w * 100) % 100, int(h), int(h * 100) % 100);  // not %f: it depends on the phone's language
-    return std::string("{\"vertical\": ") + (sum.vertical ? "true" : "false") + ", " + size + ", \"spoken\": " + quoted(spoken) + ", \"rows\": [" + rows + "]";
+    return std::string("{\"vertical\": ") + (sum.vertical ? "true" : "false") + ", \"division\": " + quoted(sum.division) + ", " + size + ", \"spoken\": " + quoted(spoken) +
+           ", \"rows\": [" + rows + "]";
+}
+
+// \begin{array}{r} 21 \\ 4 \enclose{longdiv}{84} \end{array}, with left,top for 4|84, or
+// \begin{array}{rl} 21 & \\ \enclose{top,right}{84} & 4 \end{array}. See divisionLatex() in to_json/group.cpp.
+Sum parseDivision(Parser& p) {
+    Sum sum;
+    sum.rows.assign(3, Row{false, {}});
+    std::vector<Item> before, after, *into = &before;
+    while (p.at < p.t.size()) {
+        const std::string& token = p.t[p.at];
+        if (token.compare(0, 4, "\\end") == 0) break;
+        if (token.compare(0, 6, "\\begin") == 0 || token == "&") {
+            p.at++;
+        } else if (token == "\\\\") {  // after the answer
+            sum.rows[0].items = before;
+            before.clear(), p.at++;
+        } else if (token == "\\enclose") {
+            p.at++;
+            std::string notation;
+            if (p.at < p.t.size() && p.t[p.at] == "{") p.at++;
+            for (; p.at < p.t.size() && p.t[p.at] != "}"; p.at++) notation += p.t[p.at];
+            p.at++;
+            sum.division = notation == "longdiv" ? "longdiv" : notation == "top,right" ? "right" : "left";
+            sum.rows[2].items = p.part();
+            into = &after;
+        } else {
+            p.symbol(*into);
+        }
+    }
+    sum.rows[1].items = sum.division == "right" ? after : before;
+    return sum;
 }
 
 }  // namespace
@@ -145,6 +185,7 @@ Sum parseLatex(const std::string& latex) {
     Sum sum;
     std::vector<Row> rows(1, Row{false, {}});
     Parser p{tokens(latex)};
+    if (std::find(p.t.begin(), p.t.end(), "\\enclose") != p.t.end()) return parseDivision(p);
     while (p.at < p.t.size()) {
         const std::string& token = p.t[p.at];
         if (token.compare(0, 6, "\\begin") == 0) sum.vertical = true, p.at++;
@@ -160,6 +201,12 @@ Sum parseLatex(const std::string& latex) {
 
 std::string toLatex(const Sum& sum) {
     if (std::all_of(sum.rows.begin(), sum.rows.end(), [](const Row& r) { return r.items.empty(); })) return "";
+    if (!sum.division.empty()) {
+        std::string answer = line(sum.rows[0].items), divisor = line(sum.rows[1].items), dividend = line(sum.rows[2].items);
+        if (sum.division == "right")
+            return "\\begin{array}{rl}" + (answer.empty() ? "" : " " + answer + " & \\\\") + " \\enclose{top,right}{" + dividend + "} &" + (divisor.empty() ? "" : " " + divisor) + " \\end{array}";
+        return "\\begin{array}{r}" + (answer.empty() ? "" : " " + answer + " \\\\") + (divisor.empty() ? "" : " " + divisor) + " \\enclose{" + (sum.division == "longdiv" ? "longdiv" : "left,top") + "}{" + dividend + "} \\end{array}";
+    }
     std::string out = sum.vertical ? "\\begin{array}{r}" : "";
     bool afterNumber = false;
     for (const Row& r : sum.rows) {
@@ -174,6 +221,10 @@ std::string toLatex(const Sum& sum) {
 std::string drawing(const std::string& latex) { return describe(parseLatex(latex)) + "}"; }
 
 Editor::Editor(const std::string& latex) : sum(parseLatex(latex)) {
+    if (!sum.division.empty()) {  // at the end of the answer
+        caret.row = 0, caret.index = int(sum.rows[0].items.size());
+        return;
+    }
     if (sum.rows.empty() || sum.rows.back().line) sum.rows.push_back({false, {}});  // room for an answer
     caret.row = int(sum.rows.size()) - 1;
     caret.index = int(sum.rows.back().items.size());
@@ -199,8 +250,10 @@ std::vector<Item>& Editor::field() {
 }
 
 // Fractions hold only numbers (no signs or brackets), and a vertical exercise has no fractions, "=", "≈", "<" or ">".
+// A long division holds only numbers.
 bool Editor::canPress(const std::string& key) const {
     if (std::find(std::begin(kKeys), std::end(kKeys), key) == std::end(kKeys)) return false;
+    if (!sum.division.empty()) return isNumber(key[0]) || key == "delete" || key == "left" || key == "right";
     bool inFraction = caret.fraction >= 0;
     if (key == "fraction" || key == "=" || key == "≈" || key == "<" || key == ">") return !sum.vertical && !inFraction;
     return !(inFraction && (key == "+" || key == "−" || key == "×" || key == "÷" || key == "(" || key == ")"));
@@ -212,8 +265,12 @@ void Editor::press(const std::string& key) {
 
     if (key == "left" || key == "right") {
         // Every place there is, in order.
+        // In the order they're seen: a long division's answer, then its divisor and dividend from left to right.
+        std::vector<int> rows;
+        for (int row = 0; row < int(sum.rows.size()); row++) rows.push_back(row);
+        if (sum.division == "right") rows = {0, 2, 1};
         std::vector<Caret> all;
-        for (int row = 0; row < int(sum.rows.size()); row++) {
+        for (int row : rows) {
             if (sum.rows[row].line) continue;
             const std::vector<Item>& r = sum.rows[row].items;
             for (int i = 0; i <= int(r.size()); i++) {

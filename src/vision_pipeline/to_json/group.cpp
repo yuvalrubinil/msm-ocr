@@ -108,14 +108,16 @@ private:
 
     // ---------- long division ----------
     //
-    //      21
-    //   -----+
-    //     84 | 4      the line's right end meets the bar
-    //   - 8           the working, which is left out
+    //      21                21                 21
+    //   -----+           +-----              -------
+    //     84 | 4       4 | 84             4 ) 84
+    //   - 8              the line's right or left end meets the bar, or a round one
+    //                    under it, the working, which is left out
 
     struct Division {
         int line, bar;
         double h, barU;
+        bool left = false, round = false;  // the divisor is left of the bar; the bar is a ) as in 4)84
         std::vector<int> dividend, divisor, answer;
     };
 
@@ -130,50 +132,57 @@ private:
                 place(line, i, u, v);
                 if (isDigit(t[i].ch) && std::abs(u) < half && v > 0 && v < 2 * H) near.push_back(t[i].h);
             }
-            Division d{line, -1, std::max(H * .4, median(near, H)), 0, {}, {}, {}};
+            Division d{line, -1, std::max(H * .4, median(near, H)), 0, false, false, {}, {}, {}};
             const double h = d.h;
-            // The bar may be read as a 1, a slash or anything else. Unlike a 1, it starts right at the line.
+            // The bar may be read as a 1, a slash, a ) or anything else. Unlike a 1, it starts right at the line.
+            // At the left end it must also be taller than a digit, or the 1 of a fraction's 12 would be one.
             double best = 1e9;
             for (int i = 0; i < int(t.size()); i++) {
                 const Token& k = t[i];
                 if (used[i] || k.w > k.h * .5 || k.h < h * .9 || k.h > h * 4) continue;
                 place(line, i, u, v);
                 double top = v - k.h / 2;
-                if (std::abs(u - half) > h * .7 || std::abs(top) > h * .35) continue;
+                bool right = std::abs(u - half) <= h * .7, left = std::abs(u + half) <= h * .7 && k.h > h * 1.25;
+                if ((!right && !left) || std::abs(top) > h * .35) continue;
                 // Of two candidates the longer one, such as before the 1 of a 14.
                 double score = std::abs(top) - k.h;
-                if (score < best) best = score, d.bar = i, d.barU = u;
+                if (score < best) best = score, d.bar = i, d.barU = u, d.left = !right;
             }
             if (d.bar < 0 || subtractsAbove(line, h)) continue;
-            // The dividend: the row under the line, up to the bar.
+            d.round = d.left && (t[d.bar].ch == ')' || t[d.bar].w > h * .3);
+            // The dividend: the row under the line, on the bar's side.
+            auto beyond = [&](double u) { return d.left ? u < d.barU || u > half + h * .4 : u > d.barU || u < -half - h * .4; };
             std::vector<std::pair<double, int>> found;
             double rowV = h * 1.7;
             for (int pass = 0; pass < 2; pass++)
                 for (int i = 0; i < int(t.size()); i++) {
                     if (i == d.bar || !numberish(i, h)) continue;
                     place(line, i, u, v);
-                    if (u < -half - h * .4 || u > d.barU || v < h * .2) continue;
+                    if (beyond(u) || v < h * .2) continue;
                     if (pass == 0) rowV = std::min(rowV, v);
                     else if (v < rowV + h * .55 && rowV < h * 1.6) found.push_back({u, i});
                 }
             std::sort(found.begin(), found.end());
             for (auto& f : found) d.dividend.push_back(f.second);
-            if (d.dividend.empty() || d.barU - found.back().first > h * 2) continue;
-            // The divisor: right of the bar.
+            if (d.dividend.empty() || std::abs(d.barU - (d.left ? found.front() : found.back()).first) > h * 2) continue;
+            // The divisor: on the other side of the bar, the nearest first.
             found.clear();
             for (int i = 0; i < int(t.size()); i++) {
                 if (i == d.bar || !numberish(i, h)) continue;
                 place(line, i, u, v);
-                if (u > d.barU && std::abs(v - rowV) < h * .65) found.push_back({u, i});
+                if ((d.left ? u < d.barU : u > d.barU) && std::abs(v - rowV) < h * .65) found.push_back({std::abs(u - d.barU), i});
             }
             std::sort(found.begin(), found.end());
-            double end = t[d.bar].x + t[d.bar].w;
+            const Token& b = t[d.bar];
+            double end = d.left ? b.x : b.x + b.w;
             for (auto& f : found) {
                 const Token& k = t[f.second];
-                if (d.divisor.size() == 3 || k.x - end > h * (d.divisor.empty() ? 1.1 : .85)) break;
+                double gap = d.left ? end - (k.x + k.w) : k.x - end;
+                if (d.divisor.size() == 3 || gap > h * (d.divisor.empty() ? 1.1 : .85)) break;
                 d.divisor.push_back(f.second);
-                end = k.x + k.w;
+                end = d.left ? k.x : k.x + k.w;
             }
+            if (d.left) std::reverse(d.divisor.begin(), d.divisor.end());
             if (d.divisor.empty() || d.divisor.size() > d.dividend.size()) continue;  // stray text, if the divisor is longer
             for (int i : d.dividend) used[i] = true;
             for (int i : d.divisor) used[i] = true;
@@ -206,7 +215,8 @@ private:
 
     // Everything written under a division, if there's a subtraction there.
     std::vector<int> working(const Division& d) const {
-        double left = -t[d.line].w / 2 - d.h * 1.5, right = d.barU + d.h * .5, u, v, top, bottom = 0;
+        double half = t[d.line].w / 2, u, v, top, bottom = 0;
+        double left = d.left ? d.barU - d.h * .5 : -half - d.h * 1.5, right = d.left ? half + d.h * 1.5 : d.barU + d.h * .5;
         place(d.line, d.dividend[0], u, top);
         bottom = top + d.h * .5;
         std::vector<int> found;
@@ -242,9 +252,22 @@ private:
         all.insert(all.end(), d.divisor.begin(), d.divisor.end());
         all.insert(all.end(), d.answer.begin(), d.answer.end());
         finish(x, all);
+        out.back().latex = divisionLatex(d, out.back());
         all.insert(all.end(), {d.line, d.bar});
         for (int i : extra) used[i] = true, all.push_back(i);
         out.back().box = boxOf(all);
+    }
+
+    // As MathJax writes it, with its enclose extension: the answer above, the bar the way it's drawn.
+    //   4)84    \begin{array}{r} 21 \\ 4 \enclose{longdiv}{84} \end{array}
+    //   4|84    \begin{array}{r} 21 \\ 4 \enclose{left,top}{84} \end{array}
+    //   84|4    \begin{array}{rl} 21 & \\ \enclose{top,right}{84} & 4 \end{array}
+    // Without an answer, there's no row for it.
+    static std::string divisionLatex(const Division& d, const Exercise& x) {
+        const std::string& dividend = x.operands[0], divisor = x.operands[1];
+        std::string answer = x.answer.empty() ? "" : " " + x.answer + (d.left ? " \\\\" : " & \\\\");
+        if (!d.left) return "\\begin{array}{rl}" + answer + " \\enclose{top,right}{" + dividend + "} & " + divisor + " \\end{array}";
+        return "\\begin{array}{r}" + answer + " " + divisor + " \\enclose{" + (d.round ? "longdiv" : "left,top") + "}{" + dividend + "} \\end{array}";
     }
 
     // ---------- vertical ----------

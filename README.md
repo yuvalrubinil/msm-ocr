@@ -68,7 +68,7 @@ scan.launch()
 
 ```js
 [
-  { latex: "84 \\div 4 = 21", edited: false },
+  { latex: "12 \\times 4 = 48", edited: false },
   { latex: "35 + 18 = 53",    edited: true  },  // the user changed it
 ]
 ```
